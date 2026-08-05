@@ -1,1 +1,4 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file":".trellis/spec/frontend/directory-structure.md","reason":"遵循手册子数据文件、显式 CommonJS 入口和原生小程序目录约束。"}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"扩展 reviewed 文章与 relatedArticles 运行时数据契约。"}
+{"file":".trellis/spec/frontend/component-guidelines.md","reason":"保持详情页 WXML 数据绑定、稳定键和原生交互一致。"}
+{"file":".trellis/spec/frontend/state-management.md","reason":"同步手册注册表、详情状态和本地缓存版本边界。"}

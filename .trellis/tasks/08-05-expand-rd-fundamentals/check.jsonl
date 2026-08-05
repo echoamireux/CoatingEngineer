@@ -1,1 +1,4 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"执行 Node 回归、语法、窄屏、深浅主题和微信原生验收。"}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"复核来源、适用性、限制条件、章节类型和关联目标校验。"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"检查来源常量、元数据工厂和公式是否形成单一事实来源。"}
+{"file":".trellis/spec/guides/git-commit-guidelines.md","reason":"按逻辑批次生成中文标题和 1-4 编号正文提交。"}
