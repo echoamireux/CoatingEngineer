@@ -1,4 +1,5 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
 {"file": ".trellis/spec/frontend/type-safety.md", "reason": "Preserve JavaScript runtime contracts, numeric validation, and result shapes."}
 {"file": ".trellis/spec/frontend/state-management.md", "reason": "Keep calculator page state, formatting, history, and silent calculation behavior compatible."}
 {"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Follow the native Mini Program test and manual verification requirements."}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Keep one production formula path for explicit, silent, and persisted calculator flows."}
+{"file": ".trellis/tasks/08-05-correct-high-risk-calculations/research/fluid-formulas.md", "reason": "Use the reviewed SI conventions, power-law equations, screening limits, and source references."}
