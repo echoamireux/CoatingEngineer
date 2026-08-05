@@ -21,8 +21,8 @@ Committed the Trellis initialization baseline, documented project-specific nativ
 
 | Hash | Message |
 |------|---------|
-| `5a91f59` | (see git log) |
-| `2a24b72` | (see git log) |
+| `7bcb537` | 初始化 Trellis 项目工作流 |
+| `82bbbc0` | 完善微信小程序项目开发规范 |
 
 ### Status
 
