@@ -38,6 +38,67 @@ const SOURCE_LIBRARY = Object.freeze({
     year: 1987,
     type: 'book'
   }),
+  pociusAdhesion: Object.freeze({
+    title: 'Adhesion and Adhesives Technology: An Introduction',
+    organization: 'Hanser',
+    edition: '3rd edition',
+    year: 2012,
+    type: 'book'
+  }),
+  iso10365: Object.freeze({
+    title: 'Adhesives - Designation of main failure patterns',
+    organization: 'ISO',
+    documentId: 'ISO 10365',
+    type: 'standard'
+  }),
+  astmD7334: Object.freeze({
+    title: 'Surface Wettability of Coatings, Substrates and Pigments by Advancing Contact Angle Measurement',
+    organization: 'ASTM International',
+    documentId: 'ASTM D7334',
+    type: 'standard'
+  }),
+  astmD2093: Object.freeze({
+    title: 'Preparation of Surfaces of Plastics Prior to Adhesive Bonding',
+    organization: 'ASTM International',
+    documentId: 'ASTM D2093',
+    type: 'standard'
+  }),
+  astmD3330: Object.freeze({
+    title: 'Peel Adhesion of Pressure-Sensitive Tape',
+    organization: 'ASTM International',
+    documentId: 'ASTM D3330/D3330M',
+    type: 'standard'
+  }),
+  barnesRheology: Object.freeze({
+    title: 'A Handbook of Elementary Rheology',
+    organization: 'University of Wales Institute of Non-Newtonian Fluid Mechanics',
+    year: 2000,
+    type: 'book'
+  }),
+  larsonComplexFluids: Object.freeze({
+    title: 'The Structure and Rheology of Complex Fluids',
+    organization: 'Oxford University Press',
+    year: 1999,
+    type: 'book'
+  }),
+  mewisWagner: Object.freeze({
+    title: 'Colloidal Suspension Rheology',
+    organization: 'Cambridge University Press',
+    year: 2012,
+    type: 'book'
+  }),
+  iso3219: Object.freeze({
+    title: 'Rheology - General principles and guidelines for rotational and oscillatory rheometry',
+    organization: 'ISO',
+    documentId: 'ISO 3219 series',
+    type: 'standard'
+  }),
+  liquidFilmCoating: Object.freeze({
+    title: 'Liquid Film Coating: Scientific Principles and Their Technological Implications',
+    organization: 'Springer',
+    year: 1997,
+    type: 'book'
+  }),
   satasPsa: Object.freeze({
     title: 'Handbook of Pressure Sensitive Adhesive Technology',
     organization: 'Satas & Associates',
@@ -630,6 +691,638 @@ const categories = [
             type: 'tip',
             tipType: 'warning',
             content: 'Dahlquist/Chang 只是 PSA 配方初筛启发式。任何窗口判断都必须绑定温度、频率、应变、拉伸/剪切模量模式及试样状态，不是剥离/持粘合格线，也不存在适用所有胶系和应用的“万能窗口”。'
+          }
+        ]
+      })
+    ]
+  },
+  {
+    id: 'adhesion-science',
+    title: '表界面与粘接',
+    icon: '🔗',
+    items: [
+      reviewedArticle({
+        id: 'adhesion-wetting-energy',
+        title: '润湿、表面能与粘附功',
+        brief: '接触角、Young-Dupré 与动态润湿边界',
+        aliases: ['界面润湿', '粘附功', 'Young-Dupré'],
+        keywords: ['接触角', '表面自由能', '前进角', '后退角', '动态润湿', '条件化初筛'],
+        sources: [
+          SOURCE_LIBRARY.kinlochAdhesion,
+          SOURCE_LIBRARY.pociusAdhesion,
+          SOURCE_LIBRARY.astmD7334
+        ],
+        applicability: {
+          substrates: ['PET', 'BOPP', 'PE', 'PI', '涂层表面'],
+          processes: ['涂布润湿评估', '复合与贴合界面初筛', '表面处理前后比较'],
+          testMethods: ['接触角', '液体表面张力', '表面自由能分量拟合'],
+          limitations: [
+            'Young-Dupré 关系基于平衡、理想平整、刚性、化学均一且非反应表面，真实粗糙或多孔表面只能得到表观结果',
+            '静态接触角和粘附功只能作条件化初筛，不能替代动态涂布、剥离或长期附着验证'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'surf-wetting',
+            title: '接触角与润湿',
+            reason: '查看 Young 方程与真实表面边界'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'sub-dyne',
+            title: '润湿张力与达因笔',
+            reason: '区分润湿张力等级与表面自由能'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '润湿描述液体在固体上的铺展和接触线运动；粘接还包括界面相互作用、胶层内聚和破坏耗散。较小接触角通常表示当前测试液更易润湿当前表面，但不能直接等同于高剥离力或长期可靠粘接。'
+          },
+          {
+            type: 'formula',
+            title: 'Young-Dupré 粘附功（理想平衡界面）',
+            formula: 'W_A = \\gamma_{lv}(1+\\cos\\theta)',
+            description: 'W_A 为单位面积可逆分离功，SI 单位可写为 J/m² 或 N/m；γlv 为测试液表面张力，θ 为平衡接触角。该式给出理想热力学量，不包含黏弹耗散和塑性变形'
+          },
+          {
+            type: 'table',
+            title: '测量入口与可回答的问题',
+            headers: ['入口', '主要输出', '必须同时记录'],
+            rows: [
+              ['静滴/座滴接触角', '指定时间的表观接触角', '探针液、液滴体积、读数时间、温湿度、测试面与清洁方式'],
+              ['前进角/后退角', '接触线扩展与回缩边界、接触角滞后', '加液/减液速率、针头位置、粗糙度和样品方向'],
+              ['多探针液拟合', '依模型得到的表面自由能分量', '探针液组合、极性/色散模型、拟合质量和重复性'],
+              ['动态涂布观察', '动态接触线、卷气、缩液与成膜稳定性', '速度、湿膜厚度、黏度/流变、表面张力和基材批次']
+            ]
+          },
+          {
+            type: 'list',
+            title: '从数据到配方和工艺',
+            items: [
+              '先用液体表面张力、接触角及极性/色散匹配缩小候选，再以实际涂布速度和胶液熟化状态验证动态润湿。',
+              '表面活性剂可改善短时铺展，但迁移、泡沫、重涂和层间附着风险需同步评估。',
+              '表面处理改变的不只是总表面能，还可能改变官能团、弱边界层、粗糙度和老化速度。',
+              '对吸液、多孔或会溶胀/反应的表面，时间依赖接触角混合了润湿、吸收、溶解和反应，需另设对照。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '“液体表面张力低于固体表面自由能”只能作条件化初筛。固-液界面张力、表面粗糙度/污染、动态润湿、胶层流变和固化都会改变实际结果。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesion-mechanisms',
+        title: '粘接机理与证据边界',
+        brief: '吸附、扩散、机械锚固及多机制验证',
+        aliases: ['粘接理论', '界面作用机理', '粘接机理证据'],
+        keywords: ['吸附', '酸碱作用', '扩散', '机械锚固', '弱边界层', '对照实验'],
+        sources: [
+          SOURCE_LIBRARY.kinlochAdhesion,
+          SOURCE_LIBRARY.pociusAdhesion,
+          SOURCE_LIBRARY.satasPsa
+        ],
+        applicability: {
+          substrates: ['聚合物薄膜', '金属箔', '玻璃', '涂层与离型表面'],
+          adhesiveSystems: ['压敏胶', 'PU 胶', '结构胶', 'UV 胶'],
+          processes: ['底涂设计', '表面处理选择', '粘接失效分析'],
+          limitations: [
+            '实际粘接通常由多种机理共同贡献，不能由单一表征信号宣称某一机理是唯一根因',
+            '剥离力包含界面分离、胶层黏弹耗散、几何和基材变形，不能直接当作界面键能'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'polymer-compatibility-phase',
+            title: '相容性、HSP 与相分离',
+            reason: '查看扩散和互溶判断的条件边界'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'psa-peel',
+            title: '剥离强度',
+            reason: '查看粘接性能测试入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '粘接机理是解释框架，不是看见高剥离力后反推的标签。吸附/酸碱与氢键作用、链段扩散、机械锚固、静电作用和弱边界层去除可能同时存在；证据需要由结构表征、过程对照和破坏模式相互支持。'
+          },
+          {
+            type: 'table',
+            title: '机理假设、证据与反证',
+            headers: ['机理假设', '支持证据入口', '证据边界/必要对照'],
+            rows: [
+              ['吸附与酸碱作用', 'XPS/FTIR 官能团变化、探针液表面能分量、可逆吸附或化学标记', '谱峰共存不证明已形成承载界面的键；需未处理、清洗和老化对照'],
+              ['链段扩散/互穿', '界面厚度、深度剖析、分子量和接触时间/温度依赖', '只有链段具备迁移能力且相容时才可能显著；交联、结晶和快速固化会限制扩散'],
+              ['机械锚固', '粗糙度、截面填充、孔隙浸润与不同粗糙度对照', '粗化也会改变清洁度、表面化学和真实接触面积，不能只凭粗糙度与强度相关性定论'],
+              ['弱边界层控制', '清洗/轻度去层后强度与破坏位置改变、表面污染分析', '强度提高可能同时来自润湿改善；需区分去污、化学活化和形貌变化']
+            ]
+          },
+          {
+            type: 'list',
+            title: '配方与工艺验证路径',
+            items: [
+              '建立单变量对照：只改变清洗、处理剂、底涂或熟化条件，并保存未处理基线。',
+              '同时报告剥离/剪切数值与 AF、CF、混合破坏或基材破坏位置，避免只比较平均力。',
+              '用温度、贴合时间和分子量/交联变化验证扩散或黏弹耗散假设，而不是依赖一次终点结果。',
+              '将界面谱学、润湿、截面形貌和力学证据串联；彼此矛盾时优先检查样品历史和测试尺度。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '任何粘接机理都不能由单一接触角、谱峰、粗糙度或剥离力证明。至少需要过程对照、独立表征和破坏位置三类证据形成闭环。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesion-surface-treatment',
+        title: '表面处理、时效与过处理',
+        brief: '电晕/等离子/底涂/清洁的窗口与衰减',
+        aliases: ['表面活化', '电晕时效', '表面处理过度'],
+        keywords: ['电晕', '等离子', '底涂', '清洁度', '时效', '过处理', '弱边界层'],
+        sources: [
+          SOURCE_LIBRARY.kinlochAdhesion,
+          SOURCE_LIBRARY.pociusAdhesion,
+          SOURCE_LIBRARY.astmD2093
+        ],
+        applicability: {
+          substrates: ['PET', 'BOPP', 'PE', 'PI', '金属箔'],
+          processes: ['电晕处理', '等离子处理', '火焰处理', '底涂', '溶剂/水系清洗'],
+          testMethods: ['接触角/润湿张力', 'XPS/FTIR', '剥离与附着力', '表面形貌'],
+          limitations: [
+            '处理功率、线速度、电极/气氛和基材配方强耦合，不能跨设备套用统一能量或达因目标',
+            '处理后表面会因链段重排、低分子迁移和污染发生时效，必须绑定处理到涂布的等待时间'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'equipment',
+            itemId: 'eq-corona',
+            title: '电晕处理机',
+            reason: '查看处理设备与运行要点'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'sub-treatment',
+            title: '表面处理',
+            reason: '查看基材处理方法快速入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'sub-dyne',
+            title: '润湿张力与达因笔',
+            reason: '查看过程筛查方法及适用限制'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '表面处理的目标是去除污染/弱边界层，增加可润湿官能团或建立稳定底涂界面。电晕、等离子和火焰主要改变表层化学并可能伴随刻蚀；底涂则引入与基材和胶层都能作用的中间层。'
+          },
+          {
+            type: 'table',
+            title: '方法、主要变量与风险',
+            headers: ['方法', '需要记录的过程变量', '不足或过处理风险'],
+            rows: [
+              ['清洁', '清洗剂、浓度、温度、擦拭材料、漂洗/干燥与清洁度基线', '清洗残留、再污染、溶胀或萃取基材添加剂'],
+              ['电晕/等离子', '实际功率、线速度、处理宽度、电极间隙、气氛、单双面和累计处理次数', '过处理可产生脆化氧化层、低分子氧化碎片、针孔或新的弱边界层'],
+              ['底涂', '配方批次、固含、涂布量、干燥/固化、开放时间和复涂间隔', '未干、欠固化、过厚脆裂或与上层胶不相容'],
+              ['存放与转运', '处理后等待时间、温湿度、卷绕接触面、包装与手触/粉尘暴露', '表面时效、背面迁移、爽滑剂析出和污染造成活化衰减']
+            ]
+          },
+          {
+            type: 'list',
+            title: '建立工艺窗口',
+            items: [
+              '在处理后多个时间点测润湿张力/前进接触角，并用目标胶液动态涂布和剥离结果闭环。',
+              '至少设置未处理、目标处理和更高处理量三档，识别改善平台与过处理拐点。',
+              '将清洁度和处理量分开设计对照，避免把去污贡献误判成单纯表面能提升。',
+              '每批记录基材牌号、添加剂/爽滑剂信息、处理面和处理到涂布时间，建立时效控制图。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '达因等级升高或水接触角降低都不代表处理越强越好。过处理形成的弱边界层可能短期易润湿、老化后却更易界面失效；最终窗口必须以目标胶液、熟化后粘接和可靠性共同确认。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesion-failure-diagnosis',
+        title: 'AF/CF 与基材破坏诊断',
+        brief: '破坏位置、测试条件与根因闭环',
+        aliases: ['粘接破坏模式', '界面破坏', '内聚破坏', 'AF/CF'],
+        keywords: ['AF', 'CF', '基材破坏', '混合破坏', '剥离速率', '胶层厚度'],
+        sources: [
+          SOURCE_LIBRARY.kinlochAdhesion,
+          SOURCE_LIBRARY.iso10365,
+          SOURCE_LIBRARY.astmD3330
+        ],
+        applicability: {
+          adhesiveSystems: ['压敏胶', 'PU 胶', '硅胶', 'UV 胶', '结构胶'],
+          testMethods: ['90°/180°/T 剥离', '拉伸剪切', '静态剪切', '可靠性后复测'],
+          conditions: ['不同温度、速率、胶层厚度和贴合/熟化时间的对比'],
+          limitations: [
+            '肉眼破坏分类可能遗漏薄残胶、转移层或基材表层剥离，需要染色、显微或表面分析复核',
+            '破坏模式随剥离速率、温度、胶层厚度、角度和基材刚度变化，单一条件不能代表全部使用场景'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'testing',
+            itemId: 'psa-peel',
+            title: '剥离强度',
+            reason: '查看剥离方法和条件入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'psa-shear',
+            title: '剪切保持力',
+            reason: '查看长期内聚与界面失效入口'
+          },
+          {
+            moduleId: 'troubleshoot',
+            itemId: 'perf-residue',
+            title: '残胶',
+            reason: '查看残胶现象的现场排查入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'table',
+            title: '主破坏模式记录',
+            headers: ['模式', '观察定义', '优先复核方向'],
+            rows: [
+              ['AF（界面破坏）', '胶层从指定基材或背材界面分离，表面看似洁净', '污染/处理时效、润湿、底涂、固化收缩和界面化学；显微确认是否有薄残留'],
+              ['CF（内聚破坏）', '胶层内部断裂并在两侧留胶', '分子量、交联/凝胶、塑化、溶剂残留、温度和加载时间尺度'],
+              ['基材破坏', '薄膜撕裂、涂层脱层或基材表层被带走', '基材强度、层间结合、切口与夹持；并不自动表示界面已达到设计上限'],
+              ['混合破坏', '同一试样沿长度或宽度同时出现 AF、CF 或基材破坏', '涂布/处理横向均匀性、局部污染、厚度和熟化分布']
+            ]
+          },
+          {
+            type: 'text',
+            title: '测试条件会移动破坏位置',
+            content: '提高剥离速率或降低温度常会使胶层响应更偏弹性，升温或降低速率则可能增加流动和 CF 风险，但趋势取决于材料松弛谱。胶层厚度增加通常提高可耗散体积，也可能放大蠕变和残胶；这些只是条件化趋势，必须用目标体系验证。'
+          },
+          {
+            type: 'list',
+            title: '失效诊断最小闭环',
+            items: [
+              '记录基材批次/处理面、胶厚、贴合压力与次数、停放/熟化时间、温湿度、角度和剥离速率。',
+              '沿整条曲线标注破坏模式比例和位置，保留代表性照片，不只保存平均剥离力。',
+              '用空白基材、未处理、不同熟化和老化条件建立对照，再检查表面化学、凝胶/溶剂残留与模量。',
+              '针对混合破坏做横向/纵向取样，关联涂布量、表面处理和烘箱分区数据。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: 'AF、CF 或基材破坏是现象分类，不能单独证明根因，也不能简单排序为“好”或“坏”。产品判定需结合目标破坏模式、力值曲线、残胶容忍度和使用环境。'
+          }
+        ]
+      })
+    ]
+  },
+  {
+    id: 'coating-rheology',
+    title: '流变与涂布关联',
+    icon: '🌊',
+    items: [
+      reviewedArticle({
+        id: 'rheology-flow-curve',
+        title: '流动曲线与剪切变稀',
+        brief: '表观黏度、剪切速率和模型拟合边界',
+        aliases: ['稳态剪切流变', '黏度曲线', '流动曲线'],
+        keywords: ['表观黏度', '剪切变稀', '幂律模型', '壁面滑移', '拟合区间'],
+        sources: [
+          SOURCE_LIBRARY.macoskoRheology,
+          SOURCE_LIBRARY.barnesRheology,
+          SOURCE_LIBRARY.iso3219
+        ],
+        applicability: {
+          adhesiveSystems: ['溶剂型胶液', '水性分散体', '无溶剂 UV 胶', '含填料浆料'],
+          processes: ['配液', '泵送与过滤', '狭缝/凹版供料', '流平'],
+          testMethods: ['旋转流变稳态剪切', '受控应力/速率扫描', '重复上/下行扫描'],
+          limitations: [
+            '稳态流动曲线要求每个点达到可接受稳定状态；触变、挥发、沉降或反应会使结果依赖等待时间和扫描路径',
+            '幂律等经验模型只在实测拟合区间内有效，不得外推到未经验证的低剪或高剪工艺区间'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'testing',
+            itemId: 'fluid-viscosity',
+            title: '粘度特性',
+            reason: '查看单点粘度与流变测试入口'
+          },
+          {
+            moduleId: 'equipment',
+            itemId: 'eq-pump',
+            title: '精密计量泵',
+            reason: '关联流量、压力和泵型选择'
+          },
+          {
+            moduleId: 'coating-theory',
+            itemId: 'slot-die-pressure',
+            title: '模头压降计算',
+            reason: '查看黏度模型进入模头压降的入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '流动曲线描述剪切应力、剪切速率与表观黏度的关系。对非牛顿胶液，黏度不是脱离剪切条件的常数；同一配方在储存、泵送、模头和流平阶段可能处于完全不同的剪切区间。'
+          },
+          {
+            type: 'formula',
+            title: '表观剪切黏度',
+            formula: '\\eta_{app} = \\frac{\\tau}{\\dot{\\gamma}}',
+            description: 'ηapp 单位为 Pa·s，τ 为剪切应力（Pa），剪切速率单位为 s⁻¹；只代表指定温度、时间和剪切历史下的比值'
+          },
+          {
+            type: 'formula',
+            title: '幂律模型（局部拟合）',
+            formula: '\\tau = K\\dot{\\gamma}^{n}',
+            description: 'K 为稠度系数，单位为 Pa·s^n；n 无量纲，n < 1 表示拟合区间内剪切变稀。模型不含低剪平台、高剪平台或屈服项，只能在报告的拟合区间使用'
+          },
+          {
+            type: 'table',
+            title: '曲线形状与工程解释',
+            headers: ['观察', '可能解释', '优先排查'],
+            rows: [
+              ['低剪平台', '接近零剪黏度或结构在测试时间内未被破坏', '稳态判据、沉降、仪器最低扭矩和样品边缘干燥'],
+              ['剪切变稀', '缔合网络、链缠结或颗粒结构随剪切取向/解构', '温度、固含、分子量、分散与剪切历史'],
+              ['表观突降', '真实结构破坏，也可能是壁面滑移或边缘破裂', '粗糙夹具、不同间隙、法向力和样品边缘观察'],
+              ['高剪上翘', '剪切增稠、惯性、黏性发热或仪器边界', '扭矩/惯性上限、温升和重复扫描']
+            ]
+          },
+          {
+            type: 'list',
+            title: '从曲线到配方与设备',
+            items: [
+              '用实际流量和管路/模头几何估算剪切范围，再设计覆盖该范围的测量，而不是使用固定通用范围。',
+              '提高分子量、缔合增稠或填料网络可能抬高低剪黏度并改善抗沉降，也可能增加过滤和启动压力。',
+              '高剪黏度影响泵送、模头压降和分配；低剪恢复影响流平、边缘保持和静置稳定性。',
+              '比较批次时固定温度、预剪切、等待时间、扫描方向和取点策略，并保存原始应力/速率数据。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '模型参数不是材料永久常数。必须报告样品状态、温度、剪切历史、稳态判据和拟合区间；拟合区间以外不得外推为泵压、模头压降或流平结论。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'rheology-thixotropy-yield',
+        title: '触变、结构恢复与屈服应力',
+        brief: '时间依赖结构、Herschel-Bulkley 与测试路径',
+        aliases: ['触变恢复', '屈服行为', 'Herschel-Bulkley'],
+        keywords: ['三段触变', '滞后环', '结构恢复', '屈服应力', '剪切历史', '操作性定义'],
+        sources: [
+          SOURCE_LIBRARY.macoskoRheology,
+          SOURCE_LIBRARY.mewisWagner,
+          SOURCE_LIBRARY.iso3219
+        ],
+        applicability: {
+          adhesiveSystems: ['水性分散体', '含填料/颜料浆料', '缔合增稠体系', '触变型胶黏剂'],
+          processes: ['储存防沉降', '搅拌与输送', '停机再启动', '涂后流平与边缘保持'],
+          testMethods: ['三段触变', '上/下行流动曲线', '应力斜坡/蠕变', '振荡应力扫描'],
+          limitations: [
+            '触变指标依赖预剪切、静置、剪切段强度和持续时间，不同程序的恢复率不能直接比较',
+            '屈服应力是与模型和时间尺度相关的操作性定义，不应当作所有工况下唯一不变的材料常数'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'testing',
+            itemId: 'fluid-viscosity',
+            title: '粘度特性',
+            reason: '查看流动曲线与触变测试入口'
+          },
+          {
+            moduleId: 'process',
+            itemId: 'proc-weight',
+            title: '涂布量/面密度',
+            reason: '关联停机恢复和供料稳定性'
+          },
+          {
+            moduleId: 'troubleshoot',
+            itemId: 'defect-streak',
+            title: '纵向条纹',
+            reason: '查看结构恢复、颗粒和流道异常的缺陷入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '触变不等于剪切变稀：剪切变稀描述稳态黏度随剪切速率变化，触变描述在固定温度和组成下，结构因剪切历史随时间破坏并在静置或低剪下恢复。两者可同时存在，也可分别出现。'
+          },
+          {
+            type: 'formula',
+            title: 'Herschel-Bulkley 模型（屈服后拟合）',
+            formula: '\\tau = \\tau_y + K\\dot{\\gamma}^{n}',
+            description: 'τy 为模型屈服应力（Pa），K 的单位为 Pa·s^n，n 无量纲。该式只拟合屈服后的流动区间，不描述屈服前蠕变或黏弹响应；τy 对测试程序、拟合范围和模型敏感，不等同于绝对静止/流动边界'
+          },
+          {
+            type: 'table',
+            title: '常用入口与结果边界',
+            headers: ['方法', '主要输出', '不能忽略'],
+            rows: [
+              ['三段触变', '基线-高剪破坏-低剪恢复曲线及指定时间恢复率', '三段剪切速率、时长、取值时点和结构是否达到基线'],
+              ['上/下行滞后环', '给定扫描路径下的环面积或黏度差', '斜坡速率、停留时间和未达稳态本身会改变环面积'],
+              ['应力斜坡/蠕变', '指定观察时间内从有限变形到持续流动的转变', '等待时间、壁面滑移、仪器顺应性和判据定义'],
+              ['振荡应力扫描', 'LVR 终点、G′/G″ 交叉等结构破坏指标', '交叉点不是普适屈服应力，需与稳态/蠕变和实际工艺互证']
+            ]
+          },
+          {
+            type: 'list',
+            title: '配方与工艺权衡',
+            items: [
+              '颗粒网络、氢键/离子作用和缔合增稠可提高低剪结构与抗沉降，但也可能增加脱泡、过滤和启动难度。',
+              '停机后恢复过快可能造成再启动压力峰或涂布接头；恢复过慢则可能导致流挂、边缘扩散和涂层不均。',
+              '溶剂、水分、pH、盐、温度和添加顺序都可能改变结构建立速度，配液 SOP 必须与流变程序同步。',
+              '用目标停机时间、泵送剪切和涂后流平时间设计三段程序，比套用统一恢复率更接近工程场景。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '屈服值、滞后环面积和恢复率都属于方法条件化指标。报告必须包含剪切历史、温度、几何、间隙和时间程序，不能作为脱离工艺的通用合格线。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'rheology-viscoelasticity',
+        title: '流体黏弹性与 De/Wi',
+        brief: '松弛时间、Deborah/Weissenberg 数和涂布风险',
+        aliases: ['流体弹性', 'Deborah 数', 'Weissenberg 数'],
+        keywords: ['松弛时间', 'De', 'Wi', '法向应力', '拉伸流变', '弹性回缩'],
+        sources: [
+          SOURCE_LIBRARY.macoskoRheology,
+          SOURCE_LIBRARY.larsonComplexFluids,
+          SOURCE_LIBRARY.ferryViscoelasticity
+        ],
+        applicability: {
+          adhesiveSystems: ['高分子溶液', '水性分散体', '热熔胶', '高分子量/缔合型胶液'],
+          processes: ['管路与模头流动', '涂布珠稳定', '拉伸牵引', '雾化/拉丝与断液'],
+          testMethods: ['小振幅振荡', '应力松弛', '法向应力', '拉伸/毛细破裂流变'],
+          limitations: [
+            '松弛时间随模型、温度、浓度和测量窗口而变，宽松弛谱体系不能由单一 λ 完整描述',
+            'De/Wi 只在特征时间、特征剪切速率和几何定义一致时可比较，不是直接的稳定性或产品合格线'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'viscoelastic-dma',
+            title: 'DMA 原理与研发解读',
+            reason: '对照体相动态模量和测试模式'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'phys-dma',
+            title: 'DMA 动态热机械',
+            reason: '查看振荡测试入口与参数边界'
+          },
+          {
+            moduleId: 'coating-theory',
+            itemId: 'slot-die-window',
+            title: '涂布窗口图',
+            reason: '关联涂布珠稳定和弹性效应'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '黏弹性流体既耗散能量又储存弹性能。松弛时间 λ 表示结构或链构象释放应力的特征尺度；当工艺变形发生得比松弛更快，法向应力、弹性回缩、入口涡、拉丝或断液等效应可能增强。'
+          },
+          {
+            type: 'formula',
+            title: 'Deborah 数',
+            formula: 'De = \\frac{\\lambda}{t_{process}}',
+            description: 'λ 和工艺特征时间 tprocess 使用相同时间单位；De 无量纲。特征时间可取停留、自由表面重排或其他主导观察时间，但定义必须随结果报告'
+          },
+          {
+            type: 'formula',
+            title: 'Weissenberg 数',
+            formula: 'Wi = \\lambda\\dot{\\gamma}',
+            description: '剪切主导流动中常用特征剪切速率；Wi 无量纲。复杂入口、伸长或自由表面流动需使用与主导变形匹配的速率定义'
+          },
+          {
+            type: 'table',
+            title: '测量入口与工艺风险',
+            headers: ['测量入口', '可提取信息', '关联风险'],
+            rows: [
+              ['小振幅频率扫描', 'G′/G″、特征交叉和松弛谱线索', '低频结构、泵送脉动与涂布珠响应；先验证 LVR 和时间稳定性'],
+              ['应力松弛/蠕变', '指定变形或载荷后的时间响应', '停机、启动和长停留段的结构变化'],
+              ['法向应力/剪切', '剪切诱导弹性和二次流线索', '模头入口涡、压力异常和弹性回缩'],
+              ['拉伸或毛细破裂', '伸长黏度、细丝寿命和弹毛细时间', '拉丝、雾化、断液、边缘牵伸；不能由稳态剪切曲线替代']
+            ]
+          },
+          {
+            type: 'list',
+            title: '工程使用顺序',
+            items: [
+              '先定义设备几何、流量、停留时间和主导变形，再选择 λ、tprocess 与剪切/伸长速率。',
+              '用温度和浓度扫描判断弹性风险是否随挥发、冷却或熟化放大。',
+              '对高分子量尾部、缔合剂和少量凝胶敏感的体系，同时检查过滤压差、拉伸流变和缺陷。',
+              'De 或 Wi 的变化只用于同定义下比较和风险排序，必须由实际涂布窗口与缺陷结果验证。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '不存在跨设备、跨几何通用的 De/Wi 合格线。单一松弛时间也不能代表宽谱或触变体系；无量纲数必须绑定特征时间、速率定义和观察到的工艺现象。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'rheology-process-map',
+        title: '配液到干燥的流变测量地图',
+        brief: '储存、输送、模头、润湿、流平与浓缩映射',
+        aliases: ['工艺流变地图', '全流程测量', '配液到干燥'],
+        keywords: ['配液', '储存', '泵送', '过滤', '模头', '润湿', '流平', '干燥', '实际工艺窗口'],
+        sources: [
+          SOURCE_LIBRARY.liquidFilmCoating,
+          SOURCE_LIBRARY.macoskoRheology,
+          SOURCE_LIBRARY.barnesRheology
+        ],
+        applicability: {
+          adhesiveSystems: ['溶剂型胶液', '水性胶液', 'UV 固化/光学胶液', '含颗粒功能涂层'],
+          processes: ['配液与熟化', '储存与循环', '泵送/过滤/模头', '动态润湿与流平', '干燥/固化'],
+          testMethods: ['稳态流动曲线', '触变/恢复', '振荡与松弛', '表面张力/接触角', '浓度与温度扫描'],
+          limitations: [
+            '实验室流变程序必须由实际流量、几何、温度、停留和剪切历史反推，固定扫描范围不能代表所有设备',
+            '干燥阶段组成、温度和表面张力持续变化，室温初始胶液曲线不能直接代表湿膜浓缩后的行为'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'testing',
+            itemId: 'fluid-viscosity',
+            title: '粘度特性',
+            reason: '查看流变测试条件与设备入口'
+          },
+          {
+            moduleId: 'process',
+            itemId: 'proc-curve',
+            title: '干燥曲线设计',
+            reason: '关联温度和浓度随烘箱分区变化'
+          },
+          {
+            moduleId: 'coating-theory',
+            itemId: 'slot-die-window',
+            title: '涂布窗口图',
+            reason: '关联流量、速度、间隙和涂布珠稳定性'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'adhesion-wetting-energy',
+            title: '润湿、表面能与粘附功',
+            reason: '连接动态润湿与界面测量'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '“测一个黏度”不能覆盖配液到干燥的完整过程。工程映射应从设备流量、管路/模头几何、停留时间、温度和湿膜浓缩路径出发，为每一阶段选择能复现主要变形和时间尺度的测量。'
+          },
+          {
+            type: 'table',
+            title: '工艺阶段到测量入口',
+            headers: ['阶段', '主要问题', '建议测量/现场数据'],
+            rows: [
+              ['配液与熟化', '加料顺序、分散、溶解和反应使结构随时间变化', '扭矩/功率、温度、取样时点、黏度-时间、流动曲线和细度/粒径'],
+              ['储存与循环', '沉降、分层、结皮、微凝胶和长期结构恢复', '低剪黏度、屈服/蠕变、时间扫描、上下层取样和循环前后对比'],
+              ['泵送与过滤', '压差、脉动、剪切发热、过滤堵塞和结构破坏/恢复', '实际流量/压力/温度、管路几何、过滤压差、覆盖工况的流动曲线与恢复测试'],
+              ['模头分配', '高剪黏度、入口弹性、横向压降与停留分布', '流量 Q、流道宽度/间隙/歧管几何、温度、压力分布和剪切/伸长流变'],
+              ['动态润湿', '接触线稳定、卷气、缩液和基材速度匹配', '涂布速度、湿膜厚度、表面张力、前进/后退角、低剪黏度和高速观察'],
+              ['流平与边缘保持', '毛细驱动与黏性/屈服阻力竞争', '低剪恢复、流平时间、湿膜轮廓、表面张力梯度和实际缺陷演化'],
+              ['干燥与固化', '挥发/反应使固含、Tg、黏度和表面张力快速变化', '固含/温度分段模拟、黏度-浓度-温度矩阵、失重/溶剂残留、皮化与缺陷位置']
+            ]
+          },
+          {
+            type: 'list',
+            title: '建立实际工艺窗口的最小闭环',
+            items: [
+              '采集产线的流量、压力、温度、转速、停留时间和关键几何，先估算各阶段剪切与时间尺度。',
+              '以预剪切和静置程序复现配液、循环、停机和再启动历史，并覆盖实际工艺窗口而非仪器默认区间。',
+              '按干燥过程的浓度和温度节点重配或原位浓缩样品，检查相变、凝胶、屈服和表面张力变化。',
+              '把实验曲线与泵压、过滤压差、模头压力、涂布窗口和缺陷位置关联，形成批次可复用的过程指纹。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '测量映射是设计实验的起点，不是固定剪切速率表。设备放大、配方浓度、温度和干燥路径改变后，应重新计算工艺范围并用现场压力、膜形和缺陷结果校准。'
           }
         ]
       })
