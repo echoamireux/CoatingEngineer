@@ -116,6 +116,31 @@
       </view>
     </block>
 
+    <view class="related-articles" wx:if="{{relatedArticles.length > 0}}">
+      <view class="related-heading">关联阅读</view>
+      <view class="related-list">
+        <view
+          class="related-row"
+          hover-class="related-row-hover"
+          wx:for="{{relatedArticles}}"
+          wx:key="itemId"
+          wx:for-item="relatedArticle"
+          bindtap="navigateToRelatedArticle"
+          data-module-id="{{relatedArticle.moduleId}}"
+          data-item-id="{{relatedArticle.itemId}}"
+          data-title="{{relatedArticle.title}}"
+          aria-role="button"
+          aria-label="查看关联文章：{{relatedArticle.title}}"
+        >
+          <view class="related-copy">
+            <text class="related-title">{{relatedArticle.title}}</text>
+            <text class="related-reason">{{relatedArticle.reason}}</text>
+          </view>
+          <text class="related-arrow" aria-hidden="true">›</text>
+        </view>
+      </view>
+    </view>
+
     <view class="article-metadata" wx:if="{{articleMeta.hasMetadata}}">
       <view class="metadata-title">资料信息</view>
       <view class="metadata-group" wx:if="{{articleMeta.sources.length > 0}}">

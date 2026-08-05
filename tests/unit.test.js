@@ -32,6 +32,7 @@ const {
   validateArticle,
   getSearchText
 } = require('../pages/handbook/utils/content-schema')
+const rdFundamentalsData = require('../pages/handbook/data/rd-fundamentals')
 const offlineStorage = require('../pages/handbook/utils/offline-storage')
 
 // 简易测试框架
@@ -666,6 +667,245 @@ test('内部经验标记和完整适用性可满足严格条目契约', () => {
   expect(validateArticle(article).valid).toBeTruthy()
 })
 
+test('关联阅读应规范化为稳定形状并参与条目校验', () => {
+  const article = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'related-normalization',
+    summary: { title: '关联阅读规范化' },
+    detail: {
+      relatedArticles: [{
+        moduleId: ' testing ',
+        itemId: ' phys-dma ',
+        title: ' DMA 动态热机械 ',
+        reason: ' 查看测试入口 '
+      }],
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+
+  expect(article.relatedArticles.length).toBe(1)
+  expect(article.relatedArticles[0].moduleId).toBe('testing')
+  expect(article.relatedArticles[0].itemId).toBe('phys-dma')
+  expect(article.relatedArticles[0].title).toBe('DMA 动态热机械')
+  expect(article.relatedArticles[0].reason).toBe('查看测试入口')
+  expect(validateArticle(article).valid).toBeTruthy()
+})
+
+test('关联阅读非法字段不应被规范化静默吞掉', () => {
+  const article = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'invalid-related-article',
+    summary: { title: '关联阅读非法字段' },
+    detail: {
+      relatedArticles: [{
+        moduleId: 'testing',
+        itemId: 123,
+        title: '',
+        reason: ['非法类型'],
+        route: '/pages/handbook/detail/index'
+      }],
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  const report = validateArticle(article)
+
+  expect(report.valid).toBeFalsy()
+  expect(report.errors.some(error => error.includes('related article 0 itemId must be a non-empty string'))).toBeTruthy()
+  expect(report.errors.some(error => error.includes('related article 0 title must be a non-empty string'))).toBeTruthy()
+  expect(report.errors.some(error => error.includes('related article 0 reason must be a non-empty string'))).toBeTruthy()
+  expect(report.errors.some(error => error.includes('related article 0 has unsupported field: route'))).toBeTruthy()
+
+  const invalidContainer = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'invalid-related-container',
+    summary: { title: '关联阅读非法容器' },
+    detail: {
+      relatedArticles: { moduleId: 'testing', itemId: 'phys-dma' },
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  expect(validateArticle(invalidContainer).errors.some(error => (
+    error.includes('related article must be an array')
+  ))).toBeTruthy()
+
+  const nullContainer = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'null-related-container',
+    summary: { title: '关联阅读空容器' },
+    detail: {
+      relatedArticles: null,
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  expect(validateArticle(nullContainer).errors.some(error => (
+    error.includes('related article must be an array')
+  ))).toBeTruthy()
+
+  const invalidMember = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'invalid-related-member',
+    summary: { title: '关联阅读非对象成员' },
+    detail: {
+      relatedArticles: [null],
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  expect(validateArticle(invalidMember).errors.some(error => (
+    error.includes('related article 0 must be an object')
+  ))).toBeTruthy()
+})
+
+test('手册注册表应拒绝不存在的关联阅读目标', () => {
+  const customModules = [{
+    id: 'custom-module',
+    title: '自定义模块',
+    description: '用于死链校验',
+    icon: '📘',
+    color: '#000000',
+    unit: '篇',
+    data: {
+      categories: [{
+        id: 'custom-category',
+        title: '自定义分类',
+        items: [{
+          id: 'source-article',
+          title: '关联源文章',
+          reviewStatus: 'reviewed',
+          sources: [{ type: 'internal-experience' }],
+          applicability: {
+            processes: ['试生产'],
+            limitations: ['仅用于死链校验']
+          },
+          relatedArticles: [{
+            moduleId: 'custom-module',
+            itemId: 'missing-target',
+            title: '不存在的文章',
+            reason: '验证死链拦截'
+          }],
+          sections: [{ type: 'text', content: '正文' }]
+        }]
+      }]
+    }
+  }]
+  const report = validateHandbook(customModules)
+
+  expect(report.valid).toBeFalsy()
+  expect(report.errors.some(error => (
+    error.includes('source-article') && error.includes('custom-module/missing-target')
+  ))).toBeTruthy()
+})
+
+test('手册搜索投影应包含关联文本并允许指向后置模块', () => {
+  const materials = getHandbookModule('materials')
+  const detail = materials.data.details['acrylic-monomer']
+  const originalRelatedArticles = detail.relatedArticles
+  detail.relatedArticles = [{
+    moduleId: 'testing',
+    itemId: 'phys-dma',
+    title: '独特关联标题',
+    reason: '独特关联原因'
+  }]
+
+  let titleResults
+  let reasonResults
+  let moduleIdResults
+  let itemIdResults
+  let registryReport
+  try {
+    titleResults = searchHandbook('独特关联标题')
+    reasonResults = searchHandbook('独特关联原因')
+    detail.relatedArticles[0].moduleId = 'related-control-module-token'
+    detail.relatedArticles[0].itemId = 'related-control-item-token'
+    moduleIdResults = searchHandbook('related-control-module-token')
+    itemIdResults = searchHandbook('related-control-item-token')
+    detail.relatedArticles[0].moduleId = 'testing'
+    detail.relatedArticles[0].itemId = 'phys-dma'
+    registryReport = validateHandbook()
+  } finally {
+    if (originalRelatedArticles === undefined) {
+      delete detail.relatedArticles
+    } else {
+      detail.relatedArticles = originalRelatedArticles
+    }
+  }
+
+  expect(titleResults.some(result => result.id === 'acrylic-monomer')).toBeTruthy()
+  expect(reasonResults.some(result => result.id === 'acrylic-monomer')).toBeTruthy()
+  expect(moduleIdResults.some(result => result.id === 'acrylic-monomer')).toBeFalsy()
+  expect(itemIdResults.some(result => result.id === 'acrylic-monomer')).toBeFalsy()
+  expect(registryReport.valid).toBeTruthy()
+})
+
+test('研发基础子数据入口应提供 reviewed 工厂并合并到材料模块', () => {
+  const materialsSource = fs.readFileSync(
+    path.join(__dirname, '../pages/handbook/data/materials.js'),
+    'utf8'
+  )
+  const article = rdFundamentalsData.reviewedArticle({
+    id: 'factory-contract',
+    title: '工厂契约'
+  })
+  const normalizedArticle = normalizeArticle({
+    moduleId: 'materials',
+    itemId: article.id,
+    summary: article
+  })
+  const invalidRelatedArticle = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'factory-invalid-related',
+    summary: rdFundamentalsData.reviewedArticle({
+      id: 'factory-invalid-related',
+      title: '工厂非法关联容器',
+      relatedArticles: null,
+      sources: [{ type: 'internal-experience' }],
+      applicability: {
+        processes: ['试生产'],
+        limitations: ['仅用于工厂契约测试']
+      },
+      sections: [{ type: 'text', content: '正文' }]
+    })
+  })
+  const invalidSectionsInput = { type: 'text', content: '非法章节容器' }
+  const invalidSectionsArticle = normalizeArticle({
+    moduleId: 'materials',
+    itemId: 'factory-invalid-sections',
+    summary: rdFundamentalsData.reviewedArticle({
+      id: 'factory-invalid-sections',
+      title: '工厂非法章节容器',
+      sources: [{ type: 'internal-experience' }],
+      applicability: {
+        processes: ['试生产'],
+        limitations: ['仅用于工厂契约测试']
+      },
+      sections: invalidSectionsInput
+    })
+  })
+  const materials = getHandbookModule('materials').data
+
+  expect(Array.isArray(rdFundamentalsData.categories)).toBeTruthy()
+  expect(typeof rdFundamentalsData.details).toBe('object')
+  expect(rdFundamentalsData.categories.length).toBe(0)
+  expect(Object.keys(rdFundamentalsData.details).length).toBe(0)
+  expect(materials.categories.length).toBe(7)
+  expect(Object.keys(materials.details).length).toBe(21)
+  expect(article.reviewStatus).toBe('reviewed')
+  expect(article.revision).toBe(1)
+  expect(article.relatedArticles === undefined).toBeTruthy()
+  expect(article.sections === undefined).toBeTruthy()
+  expect(Array.isArray(normalizedArticle.relatedArticles)).toBeTruthy()
+  expect(Array.isArray(normalizedArticle.sections)).toBeTruthy()
+  expect(validateArticle(invalidRelatedArticle).errors.some(error => (
+    error.includes('related article must be an array')
+  ))).toBeTruthy()
+  expect(invalidSectionsArticle.rawSummary.sections).toBe(invalidSectionsInput)
+  expect(validateArticle(invalidSectionsArticle).errors.some(error => (
+    error.includes('sections must be an array')
+  ))).toBeTruthy()
+  expect(materialsSource.includes("require('./rd-fundamentals')")).toBeTruthy()
+  expect(materialsSource.includes('rdFundamentalsData.categories')).toBeTruthy()
+  expect(materialsSource.includes('rdFundamentalsData.details')).toBeTruthy()
+})
+
 test('新条目可在分类项内一次写入并解析为完整文章', () => {
   const module = {
     id: 'custom-module',
@@ -789,6 +1029,58 @@ test('详情页应注册并渲染 test-diagram 组件', () => {
   expect(wxml.includes("item.type === 'diagram'") && wxml.includes('<test-diagram')).toBeTruthy()
   expect(wxml.includes('section-unsupported') && wxml.includes('!item.isSupported')).toBeTruthy()
   expect(wxml.includes('wx:key="renderKey"')).toBeTruthy()
+  expect(wxml.includes('wx:for="{{relatedArticles}}"')).toBeTruthy()
+  expect(wxml.includes('bindtap="navigateToRelatedArticle"')).toBeTruthy()
+  expect(wxml.includes('wx:key="itemId"')).toBeTruthy()
+})
+
+test('详情页关联阅读应使用现有路由并保留返回栈', () => {
+  const pageConfig = loadHandbookRuntimePageConfigs().detail
+  expect(Array.isArray(pageConfig.data.relatedArticles)).toBeTruthy()
+  const page = {
+    data: { relatedArticles: [] },
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+  const originalWx = global.wx
+  const materials = getHandbookModule('materials')
+  const detail = materials.data.details['acrylic-monomer']
+  const originalRelatedArticles = detail.relatedArticles
+  const relatedArticles = [{
+    moduleId: 'testing',
+    itemId: 'phys-dma',
+    title: 'DMA 动态热机械',
+    reason: '查看测试入口与制样参数'
+  }]
+  let targetUrl = ''
+  global.wx = {
+    navigateTo(options) { targetUrl = options.url }
+  }
+
+  try {
+    detail.relatedArticles = relatedArticles
+    pageConfig.loadDetailData.call(page, 'materials', 'acrylic-monomer')
+    pageConfig.navigateToRelatedArticle.call(page, {
+      currentTarget: {
+        dataset: {
+          moduleId: 'testing',
+          itemId: 'phys-dma',
+          title: 'DMA 动态热机械'
+        }
+      }
+    })
+  } finally {
+    if (originalRelatedArticles === undefined) {
+      delete detail.relatedArticles
+    } else {
+      detail.relatedArticles = originalRelatedArticles
+    }
+    global.wx = originalWx
+  }
+
+  expect(JSON.stringify(page.data.relatedArticles)).toBe(JSON.stringify(relatedArticles))
+  expect(targetUrl).toBe(
+    `/pages/handbook/detail/index?id=phys-dma&title=${encodeURIComponent('DMA 动态热机械')}&category=testing`
+  )
 })
 
 // ============================================================

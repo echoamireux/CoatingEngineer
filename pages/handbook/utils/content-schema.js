@@ -19,6 +19,13 @@ const APPLICABILITY_FIELDS = Object.freeze([
   'limitations'
 ])
 
+const RELATED_ARTICLE_FIELDS = Object.freeze([
+  'moduleId',
+  'itemId',
+  'title',
+  'reason'
+])
+
 const SEARCH_EXCLUDED_KEYS = new Set([
   'formula',
   'icon',
@@ -27,7 +34,9 @@ const SEARCH_EXCLUDED_KEYS = new Set([
   'tagType',
   'tipType',
   'type',
-  'url'
+  'url',
+  'moduleId',
+  'itemId'
 ])
 
 function toStringArray(value) {
@@ -92,6 +101,50 @@ function normalizeApplicability(value) {
   return result
 }
 
+function normalizeRelatedArticles(value) {
+  if (value === undefined) {
+    return { items: [], schemaErrors: [] }
+  }
+
+  if (!Array.isArray(value)) {
+    return {
+      items: [],
+      schemaErrors: [{ index: null, message: 'must be an array' }]
+    }
+  }
+
+  const schemaErrors = []
+  const items = value.map((relatedArticle, index) => {
+    const isObject = Boolean(
+      relatedArticle &&
+      typeof relatedArticle === 'object' &&
+      !Array.isArray(relatedArticle)
+    )
+    const input = isObject ? relatedArticle : {}
+
+    if (!isObject) {
+      schemaErrors.push({ index, message: 'must be an object' })
+    }
+    Object.keys(input).forEach(field => {
+      if (!RELATED_ARTICLE_FIELDS.includes(field)) {
+        schemaErrors.push({ index, message: `has unsupported field: ${field}` })
+      }
+    })
+
+    const normalized = RELATED_ARTICLE_FIELDS.reduce((result, field) => {
+      if (typeof input[field] !== 'string' || !input[field].trim()) {
+        schemaErrors.push({ index, message: `${field} must be a non-empty string` })
+      }
+      result[field] = typeof input[field] === 'string' ? input[field].trim() : ''
+      return result
+    }, {})
+
+    return normalized
+  })
+
+  return { items, schemaErrors }
+}
+
 function normalizeSection(section) {
   const source = section && typeof section === 'object'
     ? section
@@ -107,6 +160,24 @@ function normalizeSection(section) {
   }
 }
 
+function normalizeSections(value) {
+  if (value === undefined) {
+    return { items: [], schemaErrors: [] }
+  }
+
+  if (!Array.isArray(value)) {
+    return {
+      items: [],
+      schemaErrors: ['must be an array']
+    }
+  }
+
+  return {
+    items: value.map(normalizeSection),
+    schemaErrors: []
+  }
+}
+
 /**
  * Normalize either a legacy summary/detail pair or an inline article item.
  * @param {object} input - Registry lookup context.
@@ -114,10 +185,17 @@ function normalizeSection(section) {
  */
 function normalizeArticle({ moduleId, itemId, summary, detail }) {
   const item = summary && typeof summary === 'object' ? summary : {}
+  const hasInlineSections = Object.prototype.hasOwnProperty.call(item, 'sections')
   const content = detail && typeof detail === 'object'
     ? detail
-    : (Array.isArray(item.sections) ? item : {})
+    : (hasInlineSections ? item : {})
   const title = item.title || item.term || content.title || itemId || ''
+  const normalizedRelatedArticles = normalizeRelatedArticles(
+    content.relatedArticles !== undefined
+      ? content.relatedArticles
+      : item.relatedArticles
+  )
+  const normalizedSections = normalizeSections(content.sections)
 
   return {
     id: itemId || item.id || '',
@@ -131,9 +209,10 @@ function normalizeArticle({ moduleId, itemId, summary, detail }) {
     reviewedAt: content.reviewedAt || item.reviewedAt || '',
     sources: normalizeSources(content.sources || item.sources),
     applicability: normalizeApplicability(content.applicability || item.applicability),
-    sections: Array.isArray(content.sections)
-      ? content.sections.map(normalizeSection)
-      : [],
+    relatedArticles: normalizedRelatedArticles.items,
+    _relatedArticleSchemaErrors: normalizedRelatedArticles.schemaErrors,
+    sections: normalizedSections.items,
+    _sectionSchemaErrors: normalizedSections.schemaErrors,
     rawSummary: item,
     rawDetail: content
   }
@@ -174,6 +253,9 @@ function validateArticle(article, options = {}) {
       }
     })
   }
+  ;(article._sectionSchemaErrors || []).forEach(error => {
+    errors.push(`Article ${article.id || '<unknown>'} sections ${error}`)
+  })
 
   let identifiableSourceCount = 0
   if (Array.isArray(article.sources)) {
@@ -231,6 +313,14 @@ function validateArticle(article, options = {}) {
     }
   }
 
+  if (!Array.isArray(article.relatedArticles)) {
+    errors.push(`Article ${article.id || '<unknown>'} relatedArticles must be an array`)
+  }
+  ;(article._relatedArticleSchemaErrors || []).forEach(error => {
+    const position = error.index === null ? '' : ` ${error.index}`
+    errors.push(`Article ${article.id || '<unknown>'} related article${position} ${error.message}`)
+  })
+
   return { valid: errors.length === 0, errors }
 }
 
@@ -264,9 +354,12 @@ function getSearchText(value) {
 module.exports = {
   SUPPORTED_SECTION_TYPES,
   APPLICABILITY_FIELDS,
+  RELATED_ARTICLE_FIELDS,
   normalizeSources,
   normalizeApplicability,
+  normalizeRelatedArticles,
   normalizeSection,
+  normalizeSections,
   normalizeArticle,
   validateArticle,
   getSearchText

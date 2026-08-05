@@ -8,6 +8,7 @@ Page({
     itemId: '',
     title: '',
     sections: [],
+    relatedArticles: [],
     articleMeta: {
       sources: [],
       limitations: [],
@@ -75,6 +76,7 @@ Page({
     })
     this.setData({
       sections: article.sections,
+      relatedArticles: article.relatedArticles,
       articleMeta: {
         sources,
         limitations,
@@ -83,6 +85,15 @@ Page({
         reviewedAt: article.reviewedAt,
         hasMetadata: sources.length > 0 || limitations.length > 0
       }
+    })
+  },
+
+  navigateToRelatedArticle(e) {
+    const { moduleId, itemId, title } = e.currentTarget.dataset
+    if (!moduleId || !itemId || !title) return
+
+    wx.navigateTo({
+      url: `/pages/handbook/detail/index?id=${itemId}&title=${encodeURIComponent(title)}&category=${moduleId}`
     })
   },
 

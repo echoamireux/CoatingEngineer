@@ -153,7 +153,7 @@ function getArticleFromModule(module, itemId) {
 
   const entry = getModuleItems(module).find(candidate => candidate.item.id === itemId)
   const detail = module.data.details && module.data.details[itemId]
-  const hasInlineDetail = entry && Array.isArray(entry.item.sections)
+  const hasInlineDetail = entry && Object.prototype.hasOwnProperty.call(entry.item, 'sections')
   if (!entry || (!detail && !hasInlineDetail)) return null
 
   return normalizeArticle({
@@ -206,6 +206,12 @@ function searchHandbook(keyword, options = {}) {
         aliases: article ? article.aliases : item.aliases,
         keywords: article ? article.keywords : item.keywords,
         categoryTitle: category.title,
+        relatedArticles: article
+          ? article.relatedArticles.map(relatedArticle => ({
+            title: relatedArticle.title,
+            reason: relatedArticle.reason
+          }))
+          : [],
         sections: article ? article.sections : []
       })
 
@@ -232,12 +238,14 @@ function getHandbookDataMap() {
   }, {})
 }
 
-function validateHandbook() {
+function validateHandbook(modules = handbookModules) {
   const errors = []
   const moduleIds = new Set()
   const globalItemIds = new Set()
+  const articleTargets = new Set()
+  const articles = []
 
-  handbookModules.forEach(module => {
+  modules.forEach(module => {
     if (!module.id || moduleIds.has(module.id)) {
       errors.push(`Duplicate or missing module id: ${module.id || '<empty>'}`)
     }
@@ -278,12 +286,14 @@ function validateHandbook() {
         globalItemIds.add(item.id)
 
         if (module.id !== 'glossary') {
-          const article = getArticle(module.id, item.id)
+          const article = getArticleFromModule(module, item.id)
           if (!article) {
             errors.push(`Module ${module.id} item ${item.id} has no detail`)
           } else {
             const validationOptions = Array.isArray(item.sections) ? { strict: true } : {}
             errors.push(...validateArticle(article, validationOptions).errors)
+            articleTargets.add(`${module.id}/${item.id}`)
+            articles.push(article)
           }
         }
       })
@@ -303,6 +313,16 @@ function validateHandbook() {
         }
       })
     }
+  })
+
+  articles.forEach(article => {
+    article.relatedArticles.forEach(relatedArticle => {
+      if (!relatedArticle.moduleId || !relatedArticle.itemId) return
+      const target = `${relatedArticle.moduleId}/${relatedArticle.itemId}`
+      if (!articleTargets.has(target)) {
+        errors.push(`Article ${article.moduleId}/${article.id} related article target does not exist: ${target}`)
+      }
+    })
   })
 
   return { valid: errors.length === 0, errors }

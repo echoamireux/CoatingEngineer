@@ -2,7 +2,9 @@
  * 材料科学数据 (Materials Science)
  * 包含：胶黏剂体系(原Adhesive)、基材科学、界面科学
  */
-module.exports = {
+const rdFundamentalsData = require('./rd-fundamentals')
+
+const baseMaterialsData = {
   categories: [
     // --- 胶黏剂体系 (Migrated from adhesive.js) ---
     {
@@ -364,4 +366,9 @@ module.exports = {
       ]
     }
   }
+}
+
+module.exports = {
+  categories: baseMaterialsData.categories.concat(rdFundamentalsData.categories),
+  details: Object.assign({}, baseMaterialsData.details, rdFundamentalsData.details)
 }
