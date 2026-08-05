@@ -923,12 +923,12 @@ test('研发基础子数据入口应提供 reviewed 工厂并合并到材料模�
 
   expect(Array.isArray(rdFundamentalsData.categories)).toBeTruthy()
   expect(typeof rdFundamentalsData.details).toBe('object')
-  expect(rdFundamentalsData.categories.length).toBe(4)
+  expect(rdFundamentalsData.categories.length).toBe(5)
   expect(Object.keys(rdFundamentalsData.details).length).toBe(0)
-  expect(materials.categories.length).toBe(11)
+  expect(materials.categories.length).toBe(12)
   expect(materials.categories.reduce((count, category) => (
     count + category.items.length
-  ), 0)).toBe(37)
+  ), 0)).toBe(43)
   expect(Object.keys(materials.details).length).toBe(21)
   expect(article.reviewStatus).toBe('reviewed')
   expect(article.revision).toBe(1)
@@ -1029,11 +1029,10 @@ test('表界面粘接与涂布流变应提供 8 个稳定 reviewed 条目', () =
     'coating-rheology'
   ]
 
-  expect(rdFundamentalsData.categories.length).toBe(4)
-  expect(rdFundamentalsData.categories.map(category => category.id).join(',')).toBe(
+  expect(rdFundamentalsData.categories.slice(0, expectedCategoryIds.length).map(category => category.id).join(',')).toBe(
     expectedCategoryIds.join(',')
   )
-  expect(rdFundamentalsData.categories.reduce((count, category) => (
+  expect(rdFundamentalsData.categories.slice(0, expectedCategoryIds.length).reduce((count, category) => (
     count + category.items.length
   ), 0)).toBe(16)
 
@@ -1071,6 +1070,67 @@ test('表界面粘接与涂布流变应提供 8 个稳定 reviewed 条目', () =
     })
 })
 
+test('五个研发知识域应提供 22 篇稳定 reviewed 文章和一致关联标题', () => {
+  const expectedCategoryIds = [
+    'polymer-structure',
+    'polymer-viscoelasticity',
+    'adhesion-science',
+    'coating-rheology',
+    'adhesive-system-map'
+  ]
+  const expectedSystemIds = [
+    'adhesive-system-acrylic',
+    'adhesive-system-pu',
+    'adhesive-system-silicone',
+    'adhesive-system-rubber-hotmelt',
+    'adhesive-system-uv-oca',
+    'adhesive-system-selection'
+  ]
+  const systemCategory = rdFundamentalsData.categories.find(category => (
+    category.id === 'adhesive-system-map'
+  ))
+
+  expect(rdFundamentalsData.categories.map(category => category.id).join(',')).toBe(
+    expectedCategoryIds.join(',')
+  )
+  expect(rdFundamentalsData.categories.reduce((count, category) => (
+    count + category.items.length
+  ), 0)).toBe(22)
+  expect(systemCategory.items.map(item => item.id).join(',')).toBe(expectedSystemIds.join(','))
+
+  expectedSystemIds.forEach(itemId => {
+    const article = getArticle('materials', itemId)
+    const raw = article.rawSummary
+    const scopeFields = ['substrates', 'adhesiveSystems', 'processes', 'testMethods', 'conditions']
+
+    expect(article.reviewStatus).toBe('reviewed')
+    expect(Boolean(article.reviewedAt)).toBeTruthy()
+    expect(Array.isArray(raw.aliases) && raw.aliases.length > 0).toBeTruthy()
+    expect(Array.isArray(raw.keywords) && raw.keywords.length > 0).toBeTruthy()
+    expect(article.sources.length).toBe(3)
+    expect(scopeFields.some(field => article.applicability[field].length > 0)).toBeTruthy()
+    expect(article.applicability.limitations.length > 1).toBeTruthy()
+    expect(article.relatedArticles.length > 0).toBeTruthy()
+    expect(article.sections.length > 0).toBeTruthy()
+    expect(validateArticle(article).valid).toBeTruthy()
+  })
+
+  rdFundamentalsData.categories.forEach(category => {
+    category.items.forEach(item => {
+      const article = getArticle('materials', item.id)
+      article.relatedArticles.forEach(relatedArticle => {
+        const targetArticle = getArticle(relatedArticle.moduleId, relatedArticle.itemId)
+        expect(Boolean(targetArticle)).toBeTruthy()
+        expect(relatedArticle.title).toBe(targetArticle.title)
+      })
+    })
+  })
+
+  const report = validateHandbook()
+  expect(report.valid).toBeTruthy()
+  expect(report.errors.length).toBe(0)
+})
+
 test('研发基础关键词应可搜索到对应文章', () => {
   ;['Mn', 'Mw', 'Mz', 'Đ'].forEach(keyword => {
     expect(searchHandbook(keyword).some(result => (
@@ -1094,7 +1154,13 @@ test('研发基础关键词应可搜索到对应文章', () => {
     ['流动曲线', 'rheology-flow-curve'],
     ['Herschel-Bulkley', 'rheology-thixotropy-yield'],
     ['Deborah 数', 'rheology-viscoelasticity'],
-    ['配液到干燥', 'rheology-process-map']
+    ['配液到干燥', 'rheology-process-map'],
+    ['丙烯酸压敏胶体系', 'adhesive-system-acrylic'],
+    ['NCO/OH', 'adhesive-system-pu'],
+    ['铂催化抑制', 'adhesive-system-silicone'],
+    ['SBC 增粘树脂', 'adhesive-system-rubber-hotmelt'],
+    ['OCA 产品形态', 'adhesive-system-uv-oca'],
+    ['条件化选型矩阵', 'adhesive-system-selection']
   ]
   searchCases.forEach(([keyword, itemId]) => {
     expect(searchHandbook(keyword).some(result => (
@@ -1213,6 +1279,40 @@ test('涂布流变文章应覆盖模型边界、无量纲数和全流程测量�
   })
 })
 
+test('丙烯酸、PU 与硅胶体系应区分化学结构、成膜固化和关键副反应', () => {
+  const acrylic = JSON.stringify(getArticle('materials', 'adhesive-system-acrylic').sections)
+  const pu = JSON.stringify(getArticle('materials', 'adhesive-system-pu').sections)
+  const silicone = JSON.stringify(getArticle('materials', 'adhesive-system-silicone').sections)
+
+  ;['溶剂型', '水性', 'UV', '电子束（EB）', '通常不依赖光引发剂', '穿透深度', '设备屏蔽安全', '单体', '分子量', '交联', '成膜', '凝胶分率', '残余单体', '剥离', '持粘'].forEach(boundary => {
+    expect(acrylic.includes(boundary)).toBeTruthy()
+  })
+  ;['1K', '2K', '水性', '溶剂型', '无溶剂', 'NCO/OH', '异氰酸酯指数', '全部活泼氢当量', '指数 100', '湿气', 'CO₂', '脲', '适用期', '水解'].forEach(boundary => {
+    expect(pu.includes(boundary)).toBeTruthy()
+  })
+  ;['加成型', '缩合型', 'Si-H', '乙烯基', '铂催化抑制', '副产物', '副反应可能放氢起泡', '迁移', '底涂'].forEach(boundary => {
+    expect(silicone.includes(boundary)).toBeTruthy()
+  })
+})
+
+test('橡胶热熔、UV 固化/OCA 与选型矩阵应保留体系和应用边界', () => {
+  const rubberHotmelt = JSON.stringify(getArticle('materials', 'adhesive-system-rubber-hotmelt').sections)
+  const uvOca = JSON.stringify(getArticle('materials', 'adhesive-system-uv-oca').sections)
+  const selection = JSON.stringify(getArticle('materials', 'adhesive-system-selection').sections)
+
+  ;['SBC', 'SIS', 'SBS', 'SEBS', '增粘树脂', '增塑油', '物理交联', '热氧化', '停留时间', 'SAFT'].forEach(boundary => {
+    expect(rubberHotmelt.includes(boundary)).toBeTruthy()
+  })
+  ;['OCA 是', '产品/应用形态', '丙烯酸', '硅胶', 'PU', '自由基', '阳离子', '氧阻聚', '暗固化', '后固化', '阴影区', '透过率', '雾度', '黄度'].forEach(boundary => {
+    expect(uvOca.includes(boundary)).toBeTruthy()
+  })
+  ;['基材', '温度', '光学', '耐候', '可移除', '固化/干燥', '迁移', '可靠性', '条件化初筛', '不存在万能排名'].forEach(boundary => {
+    expect(selection.includes(boundary)).toBeTruthy()
+  })
+  expect(selection.includes('UV/OCA')).toBeFalsy()
+  expect(selection.includes('UV 固化胶 / OCA 产品方案')).toBeTruthy()
+})
+
 test('接触角与 Young 方程应保留物理范围和真实表面边界', () => {
   const wetting = JSON.stringify(getArticle('materials', 'surf-wetting').sections)
 
@@ -1285,7 +1385,8 @@ test('本批手册公式应通过生产解析器且不保留未知命令', () =>
     ['materials', 'adhesion-wetting-energy'],
     ['materials', 'rheology-flow-curve'],
     ['materials', 'rheology-thixotropy-yield'],
-    ['materials', 'rheology-viscoelasticity']
+    ['materials', 'rheology-viscoelasticity'],
+    ['materials', 'adhesive-system-pu']
   ]
   const formulas = articleRefs.reduce((result, [moduleId, itemId]) => {
     const article = getArticle(moduleId, itemId)
@@ -1294,7 +1395,7 @@ test('本批手册公式应通过生产解析器且不保留未知命令', () =>
       .map(section => section.formula))
   }, [])
 
-  ;['W_A', '\\eta_{app}', '\\tau = K', '\\tau = \\tau_y', 'De =', 'Wi ='].forEach(formulaPart => {
+  ;['W_A', '\\eta_{app}', '\\tau = K', '\\tau = \\tau_y', 'De =', 'Wi =', 'R_{NCO/OH}', 'I_{NCO}', 'eq_{activeH}'].forEach(formulaPart => {
     expect(formulas.some(formula => formula.includes(formulaPart))).toBeTruthy()
   })
 
@@ -1448,7 +1549,7 @@ test('现有词条深链和旧测试分类锚点应解析到注册表分类', ()
 test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
   const originalWx = global.wx
   let cache = {
-    version: 'v2.1.0',
+    version: 'v2.2.0',
     expireAt: Date.now() + 60 * 1000,
     data: { materials: { stale: true } }
   }
@@ -1471,13 +1572,14 @@ test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
 
   expect(writes).toBe(1)
   expect(cache.version).toBe(offlineStorage.CACHE_VERSION)
-  expect(cache.version).toBe('v2.2.0')
+  expect(cache.version).toBe('v2.3.0')
   expect(result.stale).toBe(undefined)
   expect(Array.isArray(result.categories)).toBeTruthy()
   expect(result.categories.some(category => category.id === 'polymer-structure')).toBeTruthy()
   expect(result.categories.some(category => category.id === 'polymer-viscoelasticity')).toBeTruthy()
   expect(result.categories.some(category => category.id === 'adhesion-science')).toBeTruthy()
   expect(result.categories.some(category => category.id === 'coating-rheology')).toBeTruthy()
+  expect(result.categories.some(category => category.id === 'adhesive-system-map')).toBeTruthy()
 })
 
 function loadHandbookPageConfig() {

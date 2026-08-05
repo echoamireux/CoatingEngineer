@@ -45,6 +45,64 @@ const SOURCE_LIBRARY = Object.freeze({
     year: 2012,
     type: 'book'
   }),
+  petrieHandbook: Object.freeze({
+    title: 'Handbook of Adhesives and Sealants',
+    organization: 'McGraw-Hill',
+    edition: '2nd edition',
+    year: 2007,
+    type: 'book'
+  }),
+  odianPolymerization: Object.freeze({
+    title: 'Principles of Polymerization',
+    organization: 'Wiley-Interscience',
+    edition: '4th edition',
+    year: 2004,
+    type: 'book'
+  }),
+  oertelPolyurethane: Object.freeze({
+    title: 'Polyurethane Handbook',
+    organization: 'Hanser',
+    edition: '2nd edition',
+    year: 1993,
+    type: 'book'
+  }),
+  randallLeePolyurethanes: Object.freeze({
+    title: 'The Polyurethanes Book',
+    organization: 'Wiley',
+    year: 2002,
+    type: 'book'
+  }),
+  nollSilicones: Object.freeze({
+    title: 'Chemistry and Technology of Silicones',
+    organization: 'Academic Press',
+    year: 1968,
+    type: 'book'
+  }),
+  skeistHandbook: Object.freeze({
+    title: 'Handbook of Adhesives',
+    organization: 'Van Nostrand Reinhold',
+    edition: '3rd edition',
+    year: 1990,
+    type: 'book'
+  }),
+  schwalmUvCoatings: Object.freeze({
+    title: 'UV Coatings: Basics, Recent Developments and New Applications',
+    organization: 'Elsevier',
+    year: 2007,
+    type: 'book'
+  }),
+  fouassierPhotocuring: Object.freeze({
+    title: 'Photoinitiation, Photopolymerization, and Photocuring',
+    organization: 'Hanser',
+    year: 1995,
+    type: 'book'
+  }),
+  astmD1003: Object.freeze({
+    title: 'Haze and Luminous Transmittance of Transparent Plastics',
+    organization: 'ASTM International',
+    documentId: 'ASTM D1003',
+    type: 'standard'
+  }),
   iso10365: Object.freeze({
     title: 'Adhesives - Designation of main failure patterns',
     organization: 'ISO',
@@ -246,7 +304,7 @@ const categories = [
           {
             moduleId: 'materials',
             itemId: 'acrylic-tg',
-            title: 'Tg 调控理论',
+            title: 'Tg调控理论',
             reason: '查看丙烯酸酯配方中的 Fox 方程入口'
           },
           {
@@ -639,7 +697,7 @@ const categories = [
           {
             moduleId: 'materials',
             itemId: 'acrylic-tg',
-            title: 'Tg 调控理论',
+            title: 'Tg调控理论',
             reason: '查看压敏胶 Tg 配方起点'
           }
         ],
@@ -1323,6 +1381,540 @@ const categories = [
             type: 'tip',
             tipType: 'warning',
             content: '测量映射是设计实验的起点，不是固定剪切速率表。设备放大、配方浓度、温度和干燥路径改变后，应重新计算工艺范围并用现场压力、膜形和缺陷结果校准。'
+          }
+        ]
+      })
+    ]
+  },
+  {
+    id: 'adhesive-system-map',
+    title: '胶黏剂体系地图',
+    icon: '🧭',
+    items: [
+      reviewedArticle({
+        id: 'adhesive-system-acrylic',
+        title: '丙烯酸胶体系地图',
+        brief: '单体/分子量/交联与溶剂、水性、UV 路线',
+        aliases: ['丙烯酸压敏胶体系', '丙烯酸酯胶', 'Acrylic PSA'],
+        keywords: ['软硬单体', '分子量', '交联', '溶剂型', '水性', 'UV', '凝胶分率'],
+        sources: [
+          SOURCE_LIBRARY.satasPsa,
+          SOURCE_LIBRARY.odianPolymerization,
+          SOURCE_LIBRARY.petrieHandbook
+        ],
+        applicability: {
+          substrates: ['PET', 'BOPP', 'PE（通常需表面处理）', '金属箔', '玻璃'],
+          adhesiveSystems: ['溶剂型丙烯酸胶', '水性丙烯酸分散体', 'UV 固化丙烯酸胶', '电子束固化丙烯酸胶'],
+          processes: ['溶液涂布干燥', '分散体成膜', '辐射聚合/交联', '后交联与熟化'],
+          limitations: [
+            '“丙烯酸”覆盖不同单体组成、分子量、粒子形态和交联机制，性能不能仅按化学大类推定',
+            '配方经验窗口必须绑定胶厚、基材、贴合条件、温度/时间尺度和具体成膜或固化路线'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'acrylic-monomer',
+            title: '单体体系',
+            reason: '查看软硬单体和官能单体入口'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'polymer-molecular-weight',
+            title: '分子量与分布',
+            reason: '查看 GPC/SEC 与高分子量尾部解释'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'phys-gel',
+            title: '凝胶分率',
+            reason: '查看交联后不溶物测试入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '丙烯酸胶通常由低 Tg 软单体、高 Tg 硬单体、极性/官能单体共聚，再通过分子量、分布、支化和化学/物理交联平衡润湿、剥离与持粘。单体名称只定义原料，不直接决定最终网络；转化率、组成漂移、微凝胶和残余单体也会影响气味、迁移和可靠性。'
+          },
+          {
+            type: 'table',
+            title: '四类制造/成膜路线',
+            headers: ['路线', '结构形成方式', '优势与主要工艺风险'],
+            rows: [
+              ['溶剂型', '聚合物先在溶剂中形成，涂布后靠溶剂挥发成膜，再发生后交联/熟化', '流平和高分子量加工窗口较宽；需控制溶剂残留、表干内湿、烘箱安全和熟化条件'],
+              ['水性', '乳液/分散粒子在水分挥发后接触、变形和融合成连续膜，可叠加后交联', '低 VOC 潜力；表面活性剂、pH、电解质、最低成膜条件、残余水和冻融稳定性会影响耐水与附着'],
+              ['UV', '低聚物/聚合物、反应型单体在光引发剂和匹配光谱下继续聚合或交联', '可低溶剂和快速固化；需评估氧阻聚、光谱/剂量、光程/阴影、收缩、残余单体和光引发剂黄变/迁移'],
+              ['电子束（EB）', '高能电子直接产生自由基并驱动聚合/交联，通常不依赖光引发剂', '需按束能、密度/厚度验证穿透深度和剂量均匀性，并控制表面氧阻聚、热负荷及设备屏蔽安全']
+            ]
+          },
+          {
+            type: 'list',
+            title: '配方变量到性能的条件化关系',
+            items: [
+              '提高软单体比例常有利于低温润湿和初粘，但可能增加蠕变、残胶和耐热风险；实际结果受分子量与交联共同约束。',
+              '硬/极性/官能单体可提高内聚、界面作用或反应位点，也可能抬高 Tg、吸水、黏度或基材应力。',
+              '提高分子量和高分子量尾部通常增强缠结与持粘，但会提高溶液黏度、过滤难度并降低快速润湿。',
+              '提高交联通常降低蠕变和溶胀，但过度交联可能牺牲初粘、剥离耗散和曲面服帖；凝胶分率不等于有效交联密度。'
+            ]
+          },
+          {
+            type: 'table',
+            title: '性能、常见失效与测试入口',
+            headers: ['维度', '典型长短板/失效', '研发测试入口'],
+            rows: [
+              ['粘接与黏弹', '可调范围广；低表面能基材可能 AF，交联不足可能 CF/残胶，交联过高可能剥离偏低', '目标基材剥离/初粘/持粘、DMA/流变、AF/CF 记录'],
+              ['组成与网络', '残余单体/溶剂/表面活性剂迁移，微凝胶或交联不均', 'SEC/GPC（可溶部分）、固含/残留、凝胶分率/溶胀、萃取物与气味'],
+              ['热与环境', '配方可具良好耐候；高温蠕变、湿热吸水、UV 黄变仍取决于单体/交联/添加剂', 'DSC/DMA、SAFT/持粘、双 85/UV、黄度与老化后剥离'],
+              ['涂布成膜', '缩孔、泡沫、橘皮、残水/残溶剂、UV 表层欠固化', '流变/表面张力、干燥残留、转化率、膜面与截面观察']
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '丙烯酸体系没有脱离配方和工艺的统一优劣。单体组成、分子量、交联、胶层厚度及溶剂型、水性、UV 或电子束固化路径必须作为同一设计问题验证。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesive-system-pu',
+        title: 'PU 聚氨酯胶体系地图',
+        brief: '1K/2K、水性/溶剂/无溶剂与 NCO/OH 反应',
+        aliases: ['聚氨酯胶', 'PU 胶', '反应型聚氨酯'],
+        keywords: ['NCO/OH', '1K', '2K', '水性 PU', '无溶剂复合', '湿气固化', '适用期'],
+        sources: [
+          SOURCE_LIBRARY.oertelPolyurethane,
+          SOURCE_LIBRARY.randallLeePolyurethanes,
+          SOURCE_LIBRARY.petrieHandbook
+        ],
+        applicability: {
+          substrates: ['PET/PA/PP 复合膜', '金属箔', '织物', '玻璃与工程塑料'],
+          adhesiveSystems: ['1K 湿气固化 PU', '2K PU', '溶剂型 PU', '水性 PUD', '无溶剂 PU'],
+          processes: ['干式复合', '无溶剂复合', '涂布与熟化', '湿气固化'],
+          limitations: [
+            'PU 性能取决于多元醇种类、异氰酸酯、官能度、NCO/OH 当量比、催化和熟化，不能用“PU”一词直接推定',
+            '异氰酸酯对水分和活泼氢敏感；安全、计量和残余单体控制必须遵循供应商 SDS、法规和现场 EHS 要求'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'polymer-architecture-network',
+            title: '分子架构、网络与交联表征',
+            reason: '查看网络、凝胶和有效交联密度边界'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'psa-peel',
+            title: '剥离强度',
+            reason: '查看不同熟化和环境条件的粘接测试入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'rel-env',
+            title: '环境老化',
+            reason: '查看湿热与温度可靠性入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: 'PU 由多元醇软段与异氰酸酯形成的氨基甲酸酯/脲硬段构成，软硬段比例、相分离、官能度和网络决定柔韧、强度、耐热与耐介质。聚酯多元醇常有较高极性与强度但需关注水解；聚醚通常耐水解和低温柔性较好，但耐氧化/耐溶剂仍取决于具体结构；聚碳酸酯型常用于更高可靠性要求但成本和加工需单独评估。'
+          },
+          {
+            type: 'table',
+            title: '包装形态与成膜/固化路线',
+            headers: ['路线', '反应或成膜特征', '关键工艺控制'],
+            rows: [
+              ['1K 湿气固化', '端 NCO 预聚物由环境/基材湿气触发，经历胺和脲形成', '包装防潮、胶厚与湿气扩散、表干/深层固化、储存稳定和残余 NCO'],
+              ['2K', '多元醇与异氰酸酯组分混合后反应固化', '计量混合、NCO/OH 当量比、适用期、涂布温度、熟化时间和混合死角'],
+              ['溶剂型', '反应型或热塑型 PU 随溶剂挥发成膜，可在之后继续交联', '固含/黏度、残溶、表干内湿、防潮和熟化'],
+              ['水性 PUD', '预形成的 PU 分散粒子随水分挥发融合，可带内交联/后交联', 'pH、离子/增稠剂相容、最低成膜、残水、耐水和后交联'],
+              ['无溶剂', '低黏反应组分直接计量涂布并熟化成网', 'NCO/OH 计量、温度黏度、混合均匀、初粘建立、卷内迁移与充分熟化']
+            ]
+          },
+          {
+            type: 'list',
+            title: 'NCO/OH 与湿气副反应',
+            items: [
+              'NCO/OH 当量比只以多元醇 OH 为分母；异氰酸酯指数则应以配方声明纳入的全部活泼氢当量为分母。供应商若采用不同口径，必须在计算和记录中明确。',
+              'NCO 与 H₂O 反应先生成不稳定中间体并释放 CO₂，随后形成胺；胺继续与 NCO 形成脲键。CO₂ 可能造成气泡、空洞和复合银丝。',
+              '多元醇、溶剂、颜填料、空气和基材携带的微量水都会消耗 NCO，改变放热、黏度、适用期和最终交联。',
+              '催化剂可调整固化速率，但也会缩短适用期或放大温湿度敏感性；实际窗口需由混合后黏度/转化和熟化性能建立。'
+            ]
+          },
+          {
+            type: 'formula',
+            title: 'NCO/OH 当量比与异氰酸酯指数',
+            formula: 'R_{NCO/OH} = \\frac{eq_{NCO}}{eq_{OH}}, I_{NCO} = \\frac{eq_{NCO}}{eq_{activeH}} \\times 100',
+            description: 'R_NCO/OH 和 I_NCO 均无量纲；eq_activeH 是计算口径明确纳入的 OH、NH 等全部活泼氢当量。指数 100 表示在声明的当量、纯度和水分基准下化学计量相当，不保证实际完全固化；未受控水分仍会额外消耗 NCO'
+          },
+          {
+            type: 'table',
+            title: '性能、常见失效与测试入口',
+            headers: ['维度', '典型长短板/失效', '研发测试入口'],
+            rows: [
+              ['粘接与柔韧', '对多种极性基材适应性和韧性较好；低表面能塑料仍可能需处理/底涂', '接触角/表面处理对照、剥离、拉伸剪切、弯折和 AF/CF'],
+              ['反应与加工', '混合比错误、适用期超时、湿气副反应、深层欠固化或卷内气泡', 'NCO/OH 当量核算、NCO 滴定/FTIR、黏度-时间、放热、残余 NCO 和截面'],
+              ['热与耐介质', '可通过硬段/网络提高耐热；过度交联会脆化，聚酯软段存在水解风险', 'DMA/DSC、凝胶/溶胀、热老化、湿热、水解与介质浸泡后粘接'],
+              ['外观与迁移', '残溶、低分子迁移、黄变、雾度和熟化不足导致复合强度漂移', '残溶/萃取、色差/黄度/雾度、分时点剥离和可靠性后复测']
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '1K/2K 与水性/溶剂型/无溶剂是不同维度，不能混成一个分类轴。选型和放大必须同时注明包装反应机制、载体/固含、NCO/OH、湿气来源、适用期和熟化终点。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesive-system-silicone',
+        title: '硅胶体系地图',
+        brief: '聚硅氧烷、加成/缩合固化与铂催化抑制',
+        aliases: ['有机硅胶', 'Silicone PSA', '硅胶压敏胶'],
+        keywords: ['聚硅氧烷', '加成型', '缩合型', 'Si-H', '铂催化抑制', '硅迁移'],
+        sources: [
+          SOURCE_LIBRARY.nollSilicones,
+          SOURCE_LIBRARY.pociusAdhesion,
+          SOURCE_LIBRARY.satasPsa
+        ],
+        applicability: {
+          substrates: ['PET', 'PI', '玻璃', '金属', '硅橡胶/低表面能表面'],
+          adhesiveSystems: ['加成型硅胶', '缩合型硅胶', '硅胶压敏胶', '有机硅灌封/密封'],
+          processes: ['溶剂涂布与热固化', '1K 湿气缩合', '2K 加成固化', '底涂与表面处理'],
+          limitations: [
+            '硅胶的大类耐温/耐候优势不能替代具体树脂、填料、交联密度、残挥和界面设计验证',
+            '加成型铂催化剂会受特定含硫、含磷、含氮、锡化合物等污染抑制，必须用真实接触材料做相容性对照'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'silicone-cure',
+            title: '固化体系',
+            reason: '查看现有加成/缩合固化入口'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'silicone-hightemp',
+            title: '高温特性',
+            reason: '查看热稳定性与失效风险入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'psa-peel',
+            title: '剥离强度',
+            reason: '查看目标基材上的粘接评价入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '硅胶以 Si-O-Si 主链和有机侧基为基础，链段柔顺、Tg 低、表面能低，常用于宽温、耐候和低表面能界面。硅树脂/线型聚硅氧烷比例、分子量、填料、增粘/底涂和交联共同决定初粘、剥离、内聚与迁移，不能仅凭“硅胶”判断性能。'
+          },
+          {
+            type: 'table',
+            title: '主要固化化学',
+            headers: ['体系', '反应特征', '关键边界'],
+            rows: [
+              ['加成型', '乙烯基聚硅氧烷与 Si-H 交联剂在铂催化下氢硅化，理想反应不释放小分子副产物', '乙烯基/Si-H 当量、铂催化抑制、混合均匀和温度/时间；Si-H 与水或羟基杂质副反应可能放氢起泡'],
+              ['缩合型', '硅醇与可水解交联剂在湿气/催化下缩合，可释放醇、酸或其他副产物', '湿气扩散、表干与深层固化、副产物排出、收缩、腐蚀/气味和储存密封'],
+              ['过氧化物型/其他', '热分解自由基引发交联，可能产生挥发副产物并需后烘', '温度均匀、分解产物、厚膜残留、黄变和安全；不能套用加成型判据']
+            ]
+          },
+          {
+            type: 'list',
+            title: '配方与工艺影响',
+            items: [
+              '提高硅树脂或交联常可增强内聚和耐热，但可能降低润湿、初粘和低温服帖；需结合胶厚与时间尺度验证。',
+              '填料改善强度、触变或导热，也可能提高黏度/雾度、引入水分和铂抑制杂质，必须控制表面处理和批次纯度。',
+              '底涂可连接高表面能基材与低表面能硅胶，但底涂涂量、干燥/水解、开放时间和迁移会决定界面耐久。',
+              '低分子硅氧烷、未反应组分或硅油迁移可能污染相邻表面，造成后续印刷、贴合、OCA 光学或电接触风险。'
+            ]
+          },
+          {
+            type: 'table',
+            title: '常见失效与测试入口',
+            headers: ['现象', '优先排查', '测试入口'],
+            rows: [
+              ['表面发黏/欠固化', '铂催化抑制、Si-H/乙烯基比例、温度、混合死角或缩合湿气不足', '转化/萃取、凝胶分率、表面/截面硬度、分时点黏弹性'],
+              ['气泡/空洞/气味', '缩合副产物、基材水分、混合卷气、厚膜排出路径和升温过快', '失重/挥发、截面观察、不同胶厚与温湿度固化对照'],
+              ['AF 或底涂脱层', '清洁度、处理时效、底涂选择/干燥和硅迁移污染', '接触角、表面分析、剥离/剪切及 AF/CF 记录'],
+              ['高温滑移或残胶', '网络不足、树脂/聚合物比例、胶厚、低分子迁移和实际载荷时间', 'DMA/流变、SAFT/持粘、热老化后剥离与残胶']
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '加成型与缩合型的催化、湿气需求、副产物和失效机理不同。更换离型膜、手套、清洗剂、颜料或底涂时，应把铂催化抑制和界面污染作为变更验证项目。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesive-system-rubber-hotmelt',
+        title: '橡胶与热熔压敏胶体系地图',
+        brief: 'NR/SBC、增粘树脂、油与热加工老化',
+        aliases: ['橡胶压敏胶', '热熔压敏胶', 'SBC HMPSA'],
+        keywords: ['SBC 增粘树脂', 'SIS', 'SBS', 'SEBS', '增塑油', '物理交联', '热氧化'],
+        sources: [
+          SOURCE_LIBRARY.satasPsa,
+          SOURCE_LIBRARY.skeistHandbook,
+          SOURCE_LIBRARY.petrieHandbook
+        ],
+        applicability: {
+          substrates: ['纸/纸板', 'PET/BOPP', 'PE/PP（需实际界面验证）', '无纺布', '金属与玻璃'],
+          adhesiveSystems: ['天然橡胶/合成橡胶溶剂型 PSA', 'SIS/SBS/SEBS 热熔 PSA', '反应型或辐射后交联热熔 PSA'],
+          processes: ['溶剂涂布', '热熔挤出/槽模涂布', '熔胶循环与过滤', '后交联'],
+          limitations: [
+            '橡胶/热熔覆盖天然橡胶、SBC 和多种后交联路线，温度性能与耐候性不能按产品名称一概而论',
+            '增粘树脂和油的效果取决于其与橡胶相/苯乙烯相的相容和分配；软化点或添加量不能单独预测粘接性能'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'hmpsa-polymer',
+            title: '基础聚合物',
+            reason: '查看 SIS/SBS/SEBS 等热熔聚合物入口'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'hmpsa-tackifier',
+            title: '增粘树脂',
+            reason: '查看树脂类型与相容性入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'psa-tack',
+            title: '初粘力',
+            reason: '查看压敏胶快速润湿评价入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '橡胶压敏胶以天然橡胶、合成橡胶或苯乙烯嵌段共聚物（SBC）为弹性骨架，配合增粘树脂、增塑油、抗氧剂和必要的交联体系建立初粘、剥离与持粘。热熔描述无溶剂熔融加工方式，不等于单一化学结构；多数 SBC 热熔 PSA 依靠苯乙烯硬域形成可逆物理交联。'
+          },
+          {
+            type: 'table',
+            title: '基础聚合物及结构差异',
+            headers: ['骨架', '结构/成膜', '典型优势与边界'],
+            rows: [
+              ['天然橡胶（NR）', '高分子量不饱和主链，常以素炼/溶液加工并配合化学交联', '初粘和内聚可调；不饱和键带来臭氧、UV 和热氧化敏感性'],
+              ['SIS', '苯乙烯硬域 + 聚异戊二烯软段，热熔后冷却恢复物理交联', '常用于高初粘；软段不饱和，需关注热氧化、UV 和高温蠕变'],
+              ['SBS', '苯乙烯硬域 + 聚丁二烯软段', '强度与成本平衡常见；不饱和软段的氧化/黄变风险需稳定化'],
+              ['SEBS', 'SBS 软段氢化后形成较耐候的乙烯-丁烯段', '耐热氧和耐候通常改善，但增粘树脂相容、熔融黏度和成本需重新设计']
+            ]
+          },
+          {
+            type: 'list',
+            title: '增粘树脂、增塑油与网络权衡',
+            items: [
+              '增粘树脂需与目标橡胶软段具有合适相容性并控制对硬域的影响；相分离、结晶或错误分配会造成雾度、脆化、渗油或粘性漂移。',
+              '提高增粘树脂常能改善短时润湿和剥离耗散，但过量可能削弱物理交联、提高冷流或使低温变脆，趋势取决于树脂结构和 Tg。',
+              '增塑油降低黏度和模量、改善加工与低温服帖，也会降低耐热/持粘并带来迁移、渗油、污染和气味风险。',
+              '化学、UV/电子束或反应型后交联可提升高温内聚，但必须评估初粘损失、厚膜固化梯度和残余反应物。'
+            ]
+          },
+          {
+            type: 'table',
+            title: '热熔加工与常见失效',
+            headers: ['环节/现象', '优先机理', '测试与现场入口'],
+            rows: [
+              ['熔胶/输送', '温度过低导致黏度和压力高；温度或停留时间过高导致热氧化、断链、交联凝胶和颜色变深', '熔体黏度-温度、泵压、槽内停留时间、氧暴露、GPC/凝胶/色差'],
+              ['过滤/模头条纹', '焦化物、凝胶、填料/树脂析出或局部过热', '过滤压差、滤渣分析、模头温度分布和停机再启动记录'],
+              ['高温滑移/残胶', '物理交联软化、油/树脂迁移、分子量或后交联不足', 'DMA/流变、SAFT、静态剪切、热老化后剥离和残胶'],
+              ['黄变/脆化/气味', '不饱和链和树脂氧化、抗氧体系耗尽或挥发组分累积', '热氧/UV 老化、黄度、挥发/气味、剥离与伸长保留率']
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '热熔“无溶剂”不代表无过程风险。温度、剪切、空气暴露和设备停留时间共同决定氧化与凝胶；开停机、夜间保温和回流死区必须纳入配方验证。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesive-system-uv-oca',
+        title: 'UV 固化胶与 OCA 产品形态',
+        brief: '自由基/阳离子光固化及 OCA 化学边界',
+        aliases: ['UV 胶', '光学透明胶', 'OCA 产品形态'],
+        keywords: ['自由基光固化', '阳离子光固化', '氧阻聚', '暗固化', '后固化', 'OCA', '光学可靠性'],
+        sources: [
+          SOURCE_LIBRARY.schwalmUvCoatings,
+          SOURCE_LIBRARY.fouassierPhotocuring,
+          SOURCE_LIBRARY.astmD1003
+        ],
+        applicability: {
+          substrates: ['玻璃', 'PET', 'PC/PMMA', '触控/显示模组', '光学膜'],
+          adhesiveSystems: ['自由基丙烯酸 UV 胶', '阳离子环氧/乙烯基醚 UV 胶', '双固化体系', '丙烯酸/硅胶/PU 等 OCA'],
+          processes: ['液态光学贴合', 'OCA 膜材制备与贴合', 'UV 聚合/交联', '后固化与可靠性老化'],
+          limitations: [
+            'UV 是能量触发的固化路线，OCA 是光学透明胶产品/应用形态；二者不是同一个化学分类',
+            '光剂量、光谱、厚度、吸收/遮蔽、温度和氧/湿气条件共同决定转化，表面“已干”不能证明厚度方向完全固化'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'process',
+            itemId: 'proc-uv',
+            title: 'UV能量管理',
+            reason: '查看辐照强度、剂量与设备过程入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'opt-trans',
+            title: '透光率 & 雾度',
+            reason: '查看 OCA 光学性能测试入口'
+          },
+          {
+            moduleId: 'testing',
+            itemId: 'rel-weather',
+            title: '耐候性 (UV)',
+            reason: '查看光老化可靠性入口'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: 'OCA 是光学透明胶产品/应用形态，要求透明、低雾度、贴合和可靠性；其化学基础可以是丙烯酸、硅胶、PU 或其他体系。UV 则是固化或聚合方式：OCA 可以在制造阶段经 UV 聚合后作为预成型胶膜，也可以在模组贴合后继续 UV/双重固化，因此不能把“UV/OCA”视为单一化学类别。'
+          },
+          {
+            type: 'table',
+            title: 'UV 固化机理边界',
+            headers: ['机理', '反应特点', '主要风险与验证'],
+            rows: [
+              ['自由基', '常见于（甲基）丙烯酸酯，光引发后链增长/交联，速度快', '氧阻聚导致表面发黏和低转化；需评估光谱/剂量、惰化或胺协同、收缩、厚度方向转化和残余单体'],
+              ['阳离子', '常见于环氧/乙烯基醚，光生酸引发开环或聚合', '通常不受同样的氧阻聚，但水分、碱性/亲核污染会抑制；可发生暗固化/后固化，速度和终点强依赖温度及配方'],
+              ['双固化/混杂', '以 UV 建立初始强度，再由热、湿气或第二反应完成阴影区/深层固化', '需分别证明两套反应的转化、相容性和时间窗口，不能以表层 UV 结果替代阴影区终点']
+            ]
+          },
+          {
+            type: 'table',
+            title: 'OCA 产品设计维度',
+            headers: ['维度', '配方/工艺影响', '测试入口'],
+            rows: [
+              ['光学', '树脂/添加剂折射率匹配、相分离、微泡、颗粒、厚度和固化黄变决定透过率、雾度与黄度', '光谱透过率、雾度、黄度、折射率、显微/暗场和老化后复测'],
+              ['贴合与应力', '胶层模量、厚度、松弛和流动决定台阶填充、脱泡、翘曲与 Mura 风险', 'DMA/蠕变、贴合窗口、气泡/台阶覆盖、尺寸和应力老化'],
+              ['界面与可返修', '玻璃/ITO/塑料表面处理、底涂、离子污染和粘接增长决定 AF、腐蚀与返修残胶', '剥离/残胶、表面分析、离子/萃取物、湿热偏压（适用时）'],
+              ['化学纯净度', '光引发剂/低聚物、残余单体、硅氧烷或增塑组分可能迁移、析气或污染显示/电极', '转化率、凝胶/萃取、GC/挥发、离子杂质和可靠性后外观']
+            ]
+          },
+          {
+            type: 'list',
+            title: '常见失效的定位顺序',
+            items: [
+              '表面发黏先区分自由基氧阻聚、剂量/光谱不足、光引发剂失配和表面污染。',
+              '阴影区或厚层软化需区分光穿透不足、阳离子抑制、双固化第二反应未完成和散热/温度不足。',
+              '气泡与脱层需关联贴合真空/压力、被粘物析气、胶层模量/厚度、固化收缩和湿热界面变化。',
+              '黄变、雾度或 Mura 需把光引发剂副产物、热史、相容性、离子/低分子迁移与机械应力分别设对照。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: 'OCA 的“透明”只是起点，不是化学体系。选型必须同时注明丙烯酸/硅胶/PU 等基础化学、UV 自由基/阳离子/双固化路径、产品形态、胶厚和光学/湿热/迁移可靠性。'
+          }
+        ]
+      }),
+      reviewedArticle({
+        id: 'adhesive-system-selection',
+        title: '胶黏剂条件化选型矩阵',
+        brief: '按基材、工况、光学和制造约束分层初筛',
+        aliases: ['胶水选型', '条件化选型矩阵', '胶黏剂体系比较'],
+        keywords: ['基材', '温度', '光学', '耐候', '可移除', '固化/干燥', '迁移', '可靠性'],
+        sources: [
+          SOURCE_LIBRARY.pociusAdhesion,
+          SOURCE_LIBRARY.petrieHandbook,
+          SOURCE_LIBRARY.satasPsa
+        ],
+        applicability: {
+          substrates: ['聚合物薄膜', '玻璃', '金属箔', '纸/无纺布', '多层涂层与功能表面'],
+          adhesiveSystems: ['丙烯酸胶', 'PU 胶', '硅胶', '橡胶/热熔 PSA', 'UV 固化胶与 OCA 产品方案'],
+          processes: ['新产品体系初筛', '替代料评估', '失效后的体系重选', '量产工艺匹配'],
+          limitations: [
+            '矩阵仅用于条件化初筛，不存在脱离基材、胶厚、工艺和寿命要求的万能排名',
+            '同一化学家族内部差异可能大于家族之间差异，最终必须用候选牌号和实际构型完成验证'
+          ]
+        },
+        relatedArticles: [
+          {
+            moduleId: 'materials',
+            itemId: 'adhesive-system-acrylic',
+            title: '丙烯酸胶体系地图',
+            reason: '查看丙烯酸路线和调控变量'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'adhesive-system-pu',
+            title: 'PU 聚氨酯胶体系地图',
+            reason: '查看 PU 反应与加工边界'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'adhesive-system-silicone',
+            title: '硅胶体系地图',
+            reason: '查看硅胶固化与污染边界'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'adhesive-system-rubber-hotmelt',
+            title: '橡胶与热熔压敏胶体系地图',
+            reason: '查看 SBC 和热加工边界'
+          },
+          {
+            moduleId: 'materials',
+            itemId: 'adhesive-system-uv-oca',
+            title: 'UV 固化胶与 OCA 产品形态',
+            reason: '查看 UV 机理和 OCA 产品边界'
+          }
+        ],
+        sections: [
+          {
+            type: 'text',
+            content: '胶黏剂选型应先定义被粘物、使用环境、失效容忍和制造约束，再比较候选体系。不存在万能排名：丙烯酸、PU、硅胶、橡胶/热熔、UV 固化胶及不同化学基础的 OCA 产品方案都包含大量可调配方，表中只提供条件化初筛方向。'
+          },
+          {
+            type: 'table',
+            title: '八维需求定义',
+            headers: ['维度', '必须问清的问题', '验证证据'],
+            rows: [
+              ['基材/表面', '材料牌号、处理面、粗糙/多孔、低表面能、涂层/离型剂和污染历史是什么', '表面分析/润湿、实际基材批次剥离、AF/CF 与老化后界面'],
+              ['温度/时间尺度', '最低/最高/循环温度、载荷持续多久、贴合和拆除速率如何', 'DMA/TTS 初筛、低温贴合、高温持粘/SAFT、热循环后粘接'],
+              ['光学', '透过率、雾度、黄度、折射率、Mura、气泡和厚度均匀要求是什么', '初始与老化后光谱/雾度/黄度、贴合外观和应力评价'],
+              ['耐候/介质', 'UV、湿热、水解、氧化、化学品和户外寿命要求是什么', '组合老化、介质浸泡及力学/光学/外观保留率'],
+              ['可移除/返修', '何时拆除、允许残胶或基材损伤吗、粘接是否随时间增长', '不同停放/老化/拆除速率下剥离、残胶和基材破坏'],
+              ['固化/干燥', '产线能否处理溶剂/水、UV 阴影、湿气、2K 计量、热熔温度和熟化库存', '能量/温度/残留/转化、适用期、线速与厚度方向固化'],
+              ['迁移/洁净', '低分子、硅、油、表面活性剂、残余单体、离子和析气容忍度如何', '萃取/挥发/离子、接触污染、光学或电性能可靠性'],
+              ['可靠性/法规', '目标寿命、失效模式、食品/医疗/电子/EHS 与客户规范是什么', '风险对应的可靠性矩阵、材料声明、SDS/法规和量产变更控制']
+            ]
+          },
+          {
+            type: 'table',
+            title: '体系方向的条件化初筛',
+            headers: ['体系方向', '常见入选理由', '优先排除/验证风险'],
+            rows: [
+              ['丙烯酸', '透明、耐候和黏弹窗口可调，溶剂/水性/UV 路线丰富', '低表面能界面、高温蠕变、残余单体/表活/溶剂和交联-初粘权衡'],
+              ['PU', '韧性、极性基材粘接、反应网络和复合应用', '水分副反应、计量/适用期、熟化、水解/黄变和残余 NCO'],
+              ['硅胶', '宽温、耐候、低表面能表面及特殊洁净/生物相容牌号潜力', '铂抑制、底涂、低分子硅迁移、成本和后续重涂污染'],
+              ['橡胶/热熔', '高初粘、快速无溶剂加工、纸品/标签和低表面能应用经验丰富', '高温蠕变、热氧化/UV、油/树脂迁移、熔胶停留和气味颜色'],
+              ['UV 固化胶 / OCA 产品方案', '快速固化、液态光学贴合或预成型透明胶方案；OCA 仍需另注明基础化学', '阴影/厚层转化、氧阻聚或阳离子抑制、收缩、黄变、离子/析气和应力']
+            ]
+          },
+          {
+            type: 'list',
+            title: '从初筛到定型',
+            items: [
+              '把不可妥协的基材、温度、光学、可靠性和法规条件先设为淘汰门槛，再比较工艺与成本。',
+              '每个化学家族至少选两个结构不同的候选，避免把单一牌号失败误判为整个体系不适用。',
+              '使用实际胶厚、基材批次、表面处理、贴合/固化和老化条件做小试；同时记录数值与 AF/CF/残胶。',
+              '中试验证泵送/过滤/模头、干燥或固化、卷绕熟化和停机再启动，再冻结原料规格与过程窗口。',
+              '量产变更需重查迁移、光学、可靠性和失效模式，不能只用初始剥离力放行。'
+            ]
+          },
+          {
+            type: 'tip',
+            tipType: 'warning',
+            content: '该矩阵只作条件化初筛，不存在万能排名或对所有产品适用的单一阈值。最终决策必须落到具体牌号、实际层构、制造窗口和目标寿命证据。'
           }
         ]
       })
