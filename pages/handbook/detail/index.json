@@ -5,6 +5,7 @@
     "ui-icon": "/components/ui-icon/index",
     "latex-formula": "/components/latex-formula/index",
     "coating-window-chart": "/components/coating-window-chart/index",
+    "test-diagram": "/components/test-diagram/index",
     "standard-card": "/components/standard-card/index"
   }
 }

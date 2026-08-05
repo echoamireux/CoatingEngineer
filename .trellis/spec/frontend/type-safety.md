@@ -62,6 +62,13 @@ Preserve these cross-file contracts:
   material's fields depend on `type === 'glue'` or `'film'`.
 - Handbook sections are data-driven objects whose `type` selects WXML rendering
   branches in `pages/handbook/detail/index.wxml`.
+- Handbook modules are registered only in `pages/handbook/data/index.js`.
+  `pages/handbook/utils/content-schema.js` normalizes legacy summary/detail
+  pairs and inline articles to one shape before detail rendering or search.
+- Existing metadata-free articles normalize to `legacy-unreviewed`. New inline
+  or reviewed articles require a recognizable source (or an explicit
+  `internal-experience` marker), at least one applicability scope, limitations,
+  and only supported section types.
 
 When changing one of these shapes, search every producer, WXML consumer,
 persistence path, restore path, and test.

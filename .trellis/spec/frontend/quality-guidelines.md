@@ -23,7 +23,9 @@ node tests/unit.test.js
 - important parameter-completeness edge cases;
 - selected `pages/cost/index.js` event behavior using mocked `Page`, `Behavior`,
   `getApp`, and `wx` globals;
-- a handbook WXSS no-wrap regression using `fs.readFileSync`.
+- handbook registry, content normalization, source/applicability validation,
+  search routing, legacy deep-link anchors, cache migration, and a WXSS no-wrap
+  regression.
 
 Add pure calculation and validator cases directly to this suite. For page logic,
 capture the `Page` config and call the handler with a minimal mock, following

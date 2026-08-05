@@ -94,6 +94,74 @@ falls back to secure defaults when the read fails. Administrator mutations call
 There is no general server cache or synchronization layer. Calculation history
 and recipes remain local despite the README roadmap mentioning future sync.
 
+## Scenario: Handbook Registry And Cache Boundary
+
+### 1. Scope / Trigger
+
+Use this contract whenever a handbook module, article shape, search projection,
+or cache schema changes. It prevents an older local cache from hiding content
+that shipped with a newer application version.
+
+### 2. Signatures
+
+- `getHandbookDataMap() -> Record<moduleId, dataset>` owns the built-in cache payload.
+- `isCacheValid() -> boolean` validates the stored envelope before any cached module is returned.
+- `getCategoryData(categoryId) -> object|null` returns valid cached data or rebuilds from the registry.
+- `preloadCache() -> boolean` rebuilds missing, expired, or version-mismatched cache data.
+
+### 3. Contracts
+
+The `handbook_cache` storage value is:
+
+```js
+{
+  version: CACHE_VERSION,
+  timestamp: Number,
+  expireAt: Number,
+  data: { [moduleId]: handbookDataset }
+}
+```
+
+`pages/handbook/data/index.js` is the only built-in module registry. Pages,
+search, and persistence must consume its projections instead of recreating a
+private module list.
+
+### 4. Validation & Error Matrix
+
+- Missing cache, missing/non-object `data`, wrong version, or non-finite/expired
+  `expireAt` -> treat as invalid, rebuild, and return current registry data.
+- Valid cache missing the requested module -> rebuild, then return current
+  registry data or `null` for an unknown module.
+- Storage read/write throws -> return in-memory registry data; do not fail page rendering.
+
+### 5. Good/Base/Bad Cases
+
+- Good: current version plus future expiry returns the cached module.
+- Base: no cache initializes the full seven-module registry and returns the requested module.
+- Bad: a v1 cache containing stale `materials` data must never be returned after v2 ships.
+
+### 6. Tests Required
+
+- Mock `wx.getStorageSync`/`wx.setStorageSync` and assert an old version causes exactly one rebuild.
+- Assert the returned module is the registry dataset rather than the stale fixture.
+- Run `validateHandbook()` and search/deep-link regressions whenever the registry changes.
+
+### 7. Wrong vs Correct
+
+```js
+// Wrong: consumes stale data before validating the envelope.
+const cache = wx.getStorageSync(CACHE_KEY)
+if (cache.data[category]) return cache.data[category]
+
+// Correct: validity gates every cached read.
+if (isCacheValid()) {
+  const cache = wx.getStorageSync(CACHE_KEY)
+  if (cache.data[category]) return cache.data[category]
+}
+initCache()
+return allData[category] || null
+```
+
 ## Common Mistakes
 
 - Persisting a derived display string without the raw inputs needed to restore.
@@ -105,3 +173,5 @@ and recipes remain local despite the README roadmap mentioning future sync.
 - Replacing secure CloudBase-setting defaults with undefined UI state.
 - Triggering a toast on every debounced calculation instead of keeping the
   automatic path silent.
+- Returning `handbook_cache.data[category]` before checking cache version,
+  expiry, and envelope shape.

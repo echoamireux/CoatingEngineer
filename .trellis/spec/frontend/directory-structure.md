@@ -16,7 +16,9 @@ pages/
     ├── index.*                    # handbook search/categories
     ├── category/index.*
     ├── detail/index.*
+    ├── data/index.js              # single module registry and projections
     ├── data/*.js                  # CommonJS content datasets
+    ├── utils/content-schema.js    # normalization and runtime validation
     └── utils/offline-storage.js   # handbook-specific persistence
 components/<name>/                 # reusable native components
 behaviors/*.js                     # shared Page/Component behaviors
@@ -46,8 +48,10 @@ used by the component being edited.
   in the page's JS file. Examples: `pages/coating/index.js`,
   `pages/fluid/index.js`, and `pages/cost/index.js`.
 - Put static handbook datasets under `pages/handbook/data/` because they are
-  owned only by that feature. `pages/handbook/index.js`, `category/index.js`,
-  and `detail/index.js` load them with CommonJS `require`.
+  owned only by that feature. Register datasets once in
+  `pages/handbook/data/index.js`; handbook pages, search, and offline storage
+  consume that registry instead of importing individual datasets or defining
+  private module maps.
 - Put reusable calculation, validation, formatting, theme, cloud-call, and
   history logic under `utils/`. `utils/cost-calc.js` and `utils/validator.js`
   are pure enough for Node tests; `utils/common.js` also contains platform

@@ -3,7 +3,7 @@
   "name": "handbook-content-foundation",
   "title": "建立可扩展手册内容基础",
   "description": "定义手册内容模式、来源与适用性元数据，补齐渲染分支并为后续专业内容和本地扩展建立稳定契约。",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

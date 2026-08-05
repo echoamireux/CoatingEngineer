@@ -1,29 +1,18 @@
 const { initTheme } = require('../../../utils/common')
-
-// 引入详情数据
-const materialsData = require('../data/materials')
-const equipmentData = require('../data/equipment')
-const processData = require('../data/process')
-const coatingTheoryData = require('../data/coating-theory')
-const testingData = require('../data/testing')
-const troubleshootData = require('../data/troubleshoot')
-// adhesiveData is migrated to materials
-
-const dataMap = {
-  materials: materialsData,
-  equipment: equipmentData,
-  process: processData,
-  'coating-theory': coatingTheoryData,
-  testing: testingData,
-  troubleshoot: troubleshootData
-}
+const { getArticle } = require('../data')
 
 Page({
   data: {
     theme: 'dark',
     category: '',
     itemId: '',
+    title: '',
     sections: [],
+    articleMeta: {
+      sources: [],
+      limitations: [],
+      hasMetadata: false
+    },
     statusBarHeight: 44
   },
 
@@ -49,15 +38,52 @@ Page({
   },
 
   loadDetailData(category, itemId) {
-    const categoryData = dataMap[category]
-    if (!categoryData || !categoryData.details) {
+    const article = getArticle(category, itemId)
+    if (!article) {
+      console.warn('手册详情不存在:', category, itemId)
       return
     }
 
-    const detail = categoryData.details[itemId]
-    if (detail) {
-      this.setData({ sections: detail.sections || [] })
+    const unsupported = article.sections.filter(section => !section.isSupported)
+    if (unsupported.length > 0) {
+      console.warn('手册包含未支持的章节类型:', category, itemId, unsupported.map(section => section.type))
     }
+
+    const limitations = article.applicability.limitations || []
+    const sourceKeyCounts = Object.create(null)
+    const sources = (article.sources || []).map((source, index) => {
+      const identity = source.documentId || source.url || [
+        source.title,
+        source.organization,
+        source.edition,
+        source.year
+      ].filter(Boolean).join('|') || (
+        source.type === 'internal-experience' ? 'internal-experience' : ''
+      )
+      const occurrence = identity ? (sourceKeyCounts[identity] || 0) : 0
+      if (identity) sourceKeyCounts[identity] = occurrence + 1
+
+      return {
+        ...source,
+        displayTitle: source.title || source.organization || source.documentId || (
+          source.type === 'internal-experience' ? '内部经验' : '未命名来源'
+        ),
+        renderKey: identity
+          ? (occurrence === 0 ? identity : `${identity}#${occurrence}`)
+          : `source-${index}`
+      }
+    })
+    this.setData({
+      sections: article.sections,
+      articleMeta: {
+        sources,
+        limitations,
+        reviewStatus: article.reviewStatus,
+        revision: article.revision,
+        reviewedAt: article.reviewedAt,
+        hasMetadata: sources.length > 0 || limitations.length > 0
+      }
+    })
   },
 
   goBack() {

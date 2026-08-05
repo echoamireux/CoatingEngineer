@@ -1,24 +1,11 @@
 const { initTheme } = require('../../../utils/common')
-
-// 引入数据
-const glossaryData = require('../data/glossary')
-const materialsData = require('../data/materials')
-const equipmentData = require('../data/equipment')
-const processData = require('../data/process')
-const coatingTheoryData = require('../data/coating-theory')
-const testingData = require('../data/testing')
-const troubleshootData = require('../data/troubleshoot')
-
-const dataMap = {
-  glossary: glossaryData,
-  materials: materialsData,
-  equipment: equipmentData,
-  process: processData,
-  // adhesive: adhesiveData, // Migrated to materials
-  'coating-theory': coatingTheoryData,
-  testing: testingData,
-  troubleshoot: troubleshootData
-}
+const {
+  getHandbookModule,
+  getModuleCategory,
+  getGlossaryTerms,
+  findGlossaryTerm,
+  searchHandbook
+} = require('../data')
 
 Page({
   data: {
@@ -29,6 +16,8 @@ Page({
     searchKeyword: '',
     loading: true,
     subcategories: [],
+    terms: [],
+    searchResults: [],
     filteredTerms: [],
     showTermModal: false,
     currentTerm: {},
@@ -57,27 +46,18 @@ Page({
   },
 
   loadCategoryData(categoryId, anchor) {
-    const data = dataMap[categoryId]
-    if (!data) {
+    const module = getHandbookModule(categoryId)
+    if (!module) {
       this.setData({ loading: false })
       return
     }
+    const data = module.data
 
     // 名词库: 无论结构如何，始终开启搜索
     if (categoryId === 'glossary') {
-      let flatTerms = [];
-      // 兼容两种结构：1. flat terms 2. categories (flatten them)
-      if (data.terms) {
-        flatTerms = data.terms;
-      } else if (data.categories) {
-        data.categories.forEach(cat => {
-          if (cat.items) flatTerms = flatTerms.concat(cat.items);
-        });
-      }
-
       this.setData({
-        terms: flatTerms, // Flatten for easier finding/display if needed, or just use subcategories
-        subcategories: data.categories || [], // Keep categories for default view
+        terms: getGlossaryTerms(),
+        subcategories: data.categories || [],
         showSearch: true,
         loading: false
       });
@@ -88,7 +68,8 @@ Page({
 
       // 核心逻辑：如果有 anchor (过滤模式)，只显示该分类
       if (anchor) {
-        displayCategories = data.categories.filter(c => c.id === anchor)
+        const selectedCategory = getModuleCategory(categoryId, anchor)
+        displayCategories = selectedCategory ? [selectedCategory] : []
         // 自动修正标题：如果找到了对应的分类，让页面标题变成该分类的标题
         if (displayCategories.length > 0) {
            wx.setNavigationBarTitle({ title: displayCategories[0].title })
@@ -143,40 +124,13 @@ Page({
       scrollToId: 'top' // Utilizes scroll-into-view or scrollTop if bound
     })
 
-    let results = []
-
-    // 逻辑：在当前 subcategories 或 terms 中查找
-    // 1. 查找扁平 Terms
-    if (this.data.terms && this.data.terms.length > 0) {
-       const matches = this.data.terms.filter(t =>
-         t.term.toLowerCase().includes(keyword) ||
-         (t.english && t.english.toLowerCase().includes(keyword))
-       )
-       results = matches.map(t => ({
-         id: t.id || t.term,
-         title: t.term,
-         desc: t.definition || t.brief || '暂无简介',
-         originalData: t
-       }))
-    }
-    // 2. 查找分类 Subcategories
-    else if (this.data.subcategories && this.data.subcategories.length > 0) {
-      this.data.subcategories.forEach(cat => {
-        if (cat.items) {
-          const matches = cat.items.filter(item =>
-             (item.title && item.title.toLowerCase().includes(keyword)) ||
-             (item.term && item.term.toLowerCase().includes(keyword))
-          )
-          const mapped = matches.map(item => ({
-            id: item.id,
-            title: item.title || item.term,
-            desc: item.brief || item.definition || '暂无简介',
-            originalData: item
-          }))
-          results = results.concat(mapped)
-        }
-      })
-    }
+    const results = searchHandbook(keyword, { moduleId: this.data.categoryId })
+      .map(result => ({
+        id: result.id,
+        title: result.title,
+        desc: result.desc || '暂无简介',
+        originalData: result.data
+      }))
 
     this.setData({
       searchResults: results
@@ -216,21 +170,7 @@ Page({
 
     // 2. 如果没找到，尝试在全局 Glossary 中查找 (需要引入全量数据)
     if (!target) {
-       // 简易查找：遍历所有分类
-       if (dataMap.glossary && dataMap.glossary.categories) {
-         for (const cat of dataMap.glossary.categories) {
-           // 模糊匹配：只要包含关键词即可（适配 "基材" -> "基材 (Substrate)"）
-           const found = cat.items.find(t =>
-             t.term === keyword ||
-             t.title === keyword ||
-             (t.term && t.term.includes(keyword))
-           )
-           if (found) {
-             target = found
-             break
-           }
-         }
-       }
+       target = findGlossaryTerm(keyword)
     }
 
     if (target) {

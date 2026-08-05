@@ -4,23 +4,12 @@
  */
 
 const CACHE_KEY = 'handbook_cache'
-const CACHE_VERSION = 'v1.0.0'
+const CACHE_VERSION = 'v2.0.0'
 const CACHE_EXPIRE_DAYS = 30
 
-// 引入所有数据
-const glossaryData = require('../data/glossary')
-const adhesiveData = require('../data/adhesive')
-const coatingTheoryData = require('../data/coating-theory')
-const testingData = require('../data/testing')
-const troubleshootData = require('../data/troubleshoot')
+const { getHandbookDataMap, searchHandbook } = require('../data')
 
-const allData = {
-  glossary: glossaryData,
-  adhesive: adhesiveData,
-  'coating-theory': coatingTheoryData,
-  testing: testingData,
-  troubleshoot: troubleshootData
-}
+const allData = getHandbookDataMap()
 
 /**
  * 初始化缓存
@@ -50,11 +39,12 @@ function initCache() {
  */
 function getCategoryData(category) {
   try {
-    const cache = wx.getStorageSync(CACHE_KEY)
-    if (cache && cache.data && cache.data[category]) {
-      return cache.data[category]
+    if (isCacheValid()) {
+      const cache = wx.getStorageSync(CACHE_KEY)
+      if (cache.data[category]) return cache.data[category]
     }
-    // 缓存不存在或无效，返回内存数据并尝试重建缓存
+
+    // 缓存不存在、过期、版本不匹配或缺少模块时重建。
     initCache()
     return allData[category] || null
   } catch (e) {
@@ -70,9 +60,9 @@ function getCategoryData(category) {
 function isCacheValid() {
   try {
     const cache = wx.getStorageSync(CACHE_KEY)
-    if (!cache) return false
+    if (!cache || !cache.data || typeof cache.data !== 'object') return false
     if (cache.version !== CACHE_VERSION) return false
-    if (Date.now() > cache.expireAt) return false
+    if (!Number.isFinite(cache.expireAt) || Date.now() >= cache.expireAt) return false
     return true
   } catch (e) {
     return false
@@ -140,60 +130,14 @@ function preloadCache() {
 function searchAll(keyword) {
   if (!keyword || keyword.length < 2) return []
 
-  const results = []
-  const lowerKeyword = keyword.toLowerCase()
-
-  // 搜索名词库
-  if (allData.glossary && allData.glossary.terms) {
-    allData.glossary.terms.forEach(term => {
-      if (term.term.toLowerCase().includes(lowerKeyword) ||
-          (term.english && term.english.toLowerCase().includes(lowerKeyword)) ||
-          term.definition.toLowerCase().includes(lowerKeyword)) {
-        results.push({
-          type: 'glossary',
-          typeName: '名词库',
-          id: term.id,
-          title: term.term,
-          subtitle: term.english,
-          content: term.definition
-        })
-      }
-    })
-  }
-
-  // 搜索其他分类的标题
-  const categories = ['adhesive', 'coating-theory', 'testing', 'troubleshoot']
-  const categoryNames = {
-    'adhesive': '胶黏剂',
-    'coating-theory': '涂布工艺',
-    'testing': '测试方法',
-    'troubleshoot': '问题诊断'
-  }
-
-  categories.forEach(cat => {
-    const data = allData[cat]
-    if (data && data.categories) {
-      data.categories.forEach(category => {
-        if (category.items) {
-          category.items.forEach(item => {
-            if (item.title.toLowerCase().includes(lowerKeyword) ||
-                (item.brief && item.brief.toLowerCase().includes(lowerKeyword))) {
-              results.push({
-                type: cat,
-                typeName: categoryNames[cat],
-                id: item.id,
-                title: item.title,
-                subtitle: category.title,
-                content: item.brief
-              })
-            }
-          })
-        }
-      })
-    }
-  })
-
-  return results.slice(0, 20) // 最多返回20条结果
+  return searchHandbook(keyword, { limit: 20 }).map(result => ({
+    type: result.category,
+    typeName: result.categoryTitle,
+    id: result.id,
+    title: result.title,
+    subtitle: result.categoryTitle,
+    content: result.desc
+  }))
 }
 
 module.exports = {

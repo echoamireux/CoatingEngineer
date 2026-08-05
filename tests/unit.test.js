@@ -16,6 +16,23 @@ const path = require('path')
 const { formatNumber, formatNumberObj, debounce, parseNumber } = require('../utils/common')
 const { calcGlueCost, calcFilmCost, calcProcessCost, applyYield, getTaxFactor } = require('../utils/cost-calc')
 const { isEmpty, validateRequired, validatePercentage, validatePositive } = require('../utils/validator')
+const {
+  handbookModules,
+  getHandbookCards,
+  getHandbookModule,
+  getModuleCategory,
+  getArticleFromModule,
+  getArticle,
+  searchHandbook,
+  validateHandbook
+} = require('../pages/handbook/data')
+const {
+  normalizeArticle,
+  normalizeSection,
+  validateArticle,
+  getSearchText
+} = require('../pages/handbook/utils/content-schema')
+const offlineStorage = require('../pages/handbook/utils/offline-storage')
 
 // 简易测试框架
 let passCount = 0
@@ -426,6 +443,288 @@ test('手册公式参数符号列应禁止公式内部换行', () => {
   const wxss = fs.readFileSync(path.join(__dirname, '../pages/handbook/detail/index.wxss'), 'utf8')
   const hasNoWrapRule = wxss.includes('.param-symbol .latex-container') && wxss.includes('flex-wrap: nowrap')
   expect(hasNoWrapRule).toBeTruthy()
+})
+
+// ============================================================
+// 9. 手册内容契约与单一注册表
+// ============================================================
+console.log('\n📁 Testing 手册内容契约')
+
+test('手册注册表应包含七个稳定模块', () => {
+  const ids = handbookModules.map(module => module.id).join(',')
+  expect(ids).toBe('glossary,materials,equipment,process,coating-theory,testing,troubleshoot')
+})
+
+test('手册卡片数量应从注册数据动态生成', () => {
+  const cards = getHandbookCards()
+  const glossary = cards.find(card => card.id === 'glossary')
+  const testing = cards.find(card => card.id === 'testing')
+  expect(glossary.count > 0).toBeTruthy()
+  expect(testing.count).toBe(getHandbookModule('testing').data.categories.length)
+})
+
+test('现有手册模块、条目和详情契约应全部有效', () => {
+  const report = validateHandbook()
+  expect(report.valid).toBeTruthy()
+  expect(report.errors.length).toBe(0)
+})
+
+test('手册搜索应覆盖详情正文而不只搜索标题', () => {
+  const results = searchHandbook('旋转粘度计')
+  expect(results.some(item => item.id === 'fluid-viscosity' && item.category === 'testing')).toBeTruthy()
+})
+
+test('默认搜索不应截断后置模块的匹配结果', () => {
+  const results = searchHandbook('涂布')
+  expect(results.some(item => item.category === 'troubleshoot')).toBeTruthy()
+})
+
+test('搜索投影应覆盖别名和关键词并排除公式控制文本', () => {
+  const searchable = getSearchText({
+    title: '主标题',
+    brief: '简介',
+    aliases: ['别名命中'],
+    keywords: ['关键词命中'],
+    sections: [{
+      type: 'formula',
+      formula: 'FORMULA_CONTROL_TOKEN',
+      description: '可读公式说明',
+      params: [{ symbol: 'x', desc: '可读参数说明' }]
+    }]
+  })
+
+  expect(searchable.includes('别名命中')).toBeTruthy()
+  expect(searchable.includes('关键词命中')).toBeTruthy()
+  expect(searchable.includes('可读公式说明')).toBeTruthy()
+  expect(searchable.includes('可读参数说明')).toBeTruthy()
+  expect(searchable.includes('formula_control_token')).toBeFalsy()
+})
+
+test('详情条目应补齐来源、适用性和审核状态默认值', () => {
+  const article = getArticle('testing', 'fluid-viscosity')
+  expect(article.reviewStatus).toBe('legacy-unreviewed')
+  expect(Array.isArray(article.sources)).toBeTruthy()
+  expect(Array.isArray(article.applicability.limitations)).toBeTruthy()
+})
+
+test('现有 diagram 章节应被识别为可渲染类型', () => {
+  const article = getArticle('testing', 'fluid-viscosity')
+  const diagram = article.sections.find(section => section.type === 'diagram')
+  expect(diagram.isSupported).toBeTruthy()
+})
+
+test('未知章节类型应安全标记而不是丢失内容', () => {
+  const section = normalizeSection({ type: 'future-widget', title: '未来组件' })
+  expect(section.isSupported).toBeFalsy()
+  expect(section.title).toBe('未来组件')
+})
+
+test('新增严格条目缺少来源时应校验失败', () => {
+  const article = normalizeArticle({
+    moduleId: 'testing',
+    itemId: 'custom-test',
+    summary: { title: '自定义测试', brief: '测试简介' },
+    detail: { reviewStatus: 'reviewed', sections: [{ type: 'text', content: '正文' }] }
+  })
+  const report = validateArticle(article, { requireSources: true })
+  expect(report.valid).toBeFalsy()
+})
+
+test('来源只有 URL 时不满足可识别来源结构', () => {
+  const article = normalizeArticle({
+    moduleId: 'testing',
+    itemId: 'invalid-source',
+    summary: { title: '来源结构测试' },
+    detail: {
+      reviewStatus: 'reviewed',
+      sources: [{ url: 'https://example.com' }],
+      applicability: {
+        testMethods: ['内部方法'],
+        limitations: ['仅用于结构测试']
+      },
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  const report = validateArticle(article)
+  expect(report.valid).toBeFalsy()
+  expect(report.errors.some(error => error.includes('requires an identifier'))).toBeTruthy()
+})
+
+test('来源和适用性中的混合非法成员不应被规范化静默吞掉', () => {
+  const article = normalizeArticle({
+    moduleId: 'testing',
+    itemId: 'mixed-invalid-metadata',
+    summary: { title: '混合非法元数据' },
+    detail: {
+      reviewStatus: 'reviewed',
+      sources: [{ documentId: 'DOC-1' }, 'invalid-source'],
+      applicability: {
+        processes: ['涂布', 123],
+        limitations: ['仅用于测试']
+      },
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  const report = validateArticle(article)
+  expect(report.valid).toBeFalsy()
+  expect(report.errors.some(error => error.includes('source 1 must be an object'))).toBeTruthy()
+  expect(report.errors.some(error => error.includes('processes must contain non-empty strings'))).toBeTruthy()
+})
+
+test('内部经验标记和完整适用性可满足严格条目契约', () => {
+  const article = normalizeArticle({
+    moduleId: 'testing',
+    itemId: 'internal-experience',
+    summary: { title: '内部经验测试' },
+    detail: {
+      reviewStatus: 'reviewed',
+      sources: [{ type: 'internal-experience' }],
+      applicability: {
+        processes: ['试生产'],
+        limitations: ['量产前需复核']
+      },
+      sections: [{ type: 'text', content: '正文' }]
+    }
+  })
+  expect(validateArticle(article).valid).toBeTruthy()
+})
+
+test('新条目可在分类项内一次写入并解析为完整文章', () => {
+  const module = {
+    id: 'custom-module',
+    data: {
+      categories: [{
+        id: 'custom-category',
+        items: [{
+          id: 'inline-article',
+          title: '内联文章',
+          brief: '只写入一次',
+          aliases: ['单次注册'],
+          keywords: ['扩展内容'],
+          reviewStatus: 'reviewed',
+          sources: [{ organization: '内部工程组', type: 'internal-experience' }],
+          applicability: {
+            processes: ['试生产'],
+            limitations: ['量产前需复核']
+          },
+          sections: [{ type: 'text', content: '内联正文' }]
+        }]
+      }]
+    }
+  }
+  const article = getArticleFromModule(module, 'inline-article')
+  expect(article.title).toBe('内联文章')
+  expect(article.sections[0].content).toBe('内联正文')
+  expect(validateArticle(article, { strict: true }).valid).toBeTruthy()
+})
+
+test('现有词条深链和旧测试分类锚点应解析到注册表分类', () => {
+  const glossary = getHandbookModule('glossary')
+  const links = glossary.data.categories
+    .reduce((items, category) => items.concat(category.items || []), [])
+    .map(item => item.moduleLink)
+    .filter(link => link && link.anchor)
+
+  expect(links.length > 0).toBeTruthy()
+  expect(links.every(link => Boolean(getModuleCategory(link.id, link.anchor)))).toBeTruthy()
+})
+
+test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
+  const originalWx = global.wx
+  let cache = {
+    version: 'v1.0.0',
+    expireAt: Date.now() + 60 * 1000,
+    data: { materials: { stale: true } }
+  }
+  let writes = 0
+
+  global.wx = {
+    getStorageSync() { return cache },
+    setStorageSync(key, value) {
+      cache = value
+      writes++
+    }
+  }
+
+  let result
+  try {
+    result = offlineStorage.getCategoryData('materials')
+  } finally {
+    global.wx = originalWx
+  }
+
+  expect(writes).toBe(1)
+  expect(cache.version).toBe(offlineStorage.CACHE_VERSION)
+  expect(result.stale).toBe(undefined)
+  expect(Array.isArray(result.categories)).toBeTruthy()
+})
+
+function loadHandbookPageConfig() {
+  const pagePath = require.resolve('../pages/handbook/index.js')
+  delete require.cache[pagePath]
+
+  const originalPage = global.Page
+  let pageConfig = null
+  global.Page = config => { pageConfig = config }
+
+  try {
+    require('../pages/handbook/index.js')
+  } finally {
+    global.Page = originalPage
+  }
+
+  return pageConfig
+}
+
+test('手册搜索点击应保持词条弹窗和文章详情路由', () => {
+  const pageConfig = loadHandbookPageConfig()
+  const termResult = searchHandbook('毛细数').find(result => result.type === 'term')
+  const articleResult = searchHandbook('旋转粘度计').find(result => result.type === 'article')
+  const page = {
+    data: { searchResults: [termResult] },
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+
+  pageConfig.handleResultClick.call(page, {
+    currentTarget: {
+      dataset: { type: 'term', index: 0 }
+    }
+  })
+  expect(page.data.showTermModal).toBeTruthy()
+  expect(page.data.currentTerm.id).toBe(termResult.data.id)
+
+  const originalWx = global.wx
+  let targetUrl = ''
+  global.wx = {
+    navigateTo(options) { targetUrl = options.url }
+  }
+  try {
+    pageConfig.handleResultClick.call(page, {
+      currentTarget: {
+        dataset: {
+          type: 'article',
+          id: articleResult.id,
+          title: articleResult.title,
+          category: articleResult.category
+        }
+      }
+    })
+  } finally {
+    global.wx = originalWx
+  }
+
+  expect(targetUrl).toBe(
+    `/pages/handbook/detail/index?id=${articleResult.id}&title=${encodeURIComponent(articleResult.title)}&category=${articleResult.category}`
+  )
+})
+
+test('详情页应注册并渲染 test-diagram 组件', () => {
+  const json = fs.readFileSync(path.join(__dirname, '../pages/handbook/detail/index.json'), 'utf8')
+  const wxml = fs.readFileSync(path.join(__dirname, '../pages/handbook/detail/index.wxml'), 'utf8')
+  expect(json.includes('test-diagram')).toBeTruthy()
+  expect(wxml.includes("item.type === 'diagram'") && wxml.includes('<test-diagram')).toBeTruthy()
+  expect(wxml.includes('section-unsupported') && wxml.includes('!item.isSupported')).toBeTruthy()
+  expect(wxml.includes('wx:key="renderKey"')).toBeTruthy()
 })
 
 // ============================================================
