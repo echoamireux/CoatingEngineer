@@ -8,6 +8,10 @@ const {
 } = require('../../utils/fluid-calc')
 const formBehavior = require('../../behaviors/form-behavior')
 
+function restoreValue(value, fallback = '') {
+  return value === undefined || value === null ? fallback : value
+}
+
 Page({
   behaviors: [formBehavior],
 
@@ -31,7 +35,9 @@ Page({
       hasResult: false, layoutMode: '',
       total_dp: { b: '-', p: 0, s: false },
       p_dp: { b: '-', p: 0, s: false }, p_re: '-', p_visc: { b: '-', p: 0, s: false }, p_shear: { b: '-', p: 0, s: false }, p_turb: false,
-      s_dp: { b: '-', p: 0, s: false }, s_re: '-', s_visc: { b: '-', p: 0, s: false }, s_shear: { b: '-', p: 0, s: false }, s_turb: false
+      p_failure: null, p_failure_text: '', p_ok: false,
+      s_dp: { b: '-', p: 0, s: false }, s_re: '-', s_visc: { b: '-', p: 0, s: false }, s_shear: { b: '-', p: 0, s: false }, s_turb: false,
+      s_failure: null, s_failure_text: '', s_ok: false
     }
   },
 
@@ -62,20 +68,20 @@ Page({
 
       // 回填数据
       this.setData({
-        rho_wet: restoreData.rho_wet || '',
-        isPowerLaw: restoreData.isPowerLaw || false,
-        viscosity: restoreData.viscosity || '',
-        K_val: restoreData.K_val || '',
-        n_val: restoreData.n_val || '',
-        pipe_Q: restoreData.pipe_Q || '',
-        pipe_D: restoreData.pipe_D || '',
-        pipe_L: restoreData.pipe_L || '',
-        pipe_dz: restoreData.pipe_dz || '',
-        pipe_K_loss: restoreData.pipe_K_loss || '',
-        slot_W: restoreData.slot_W || '',
-        slot_H: restoreData.slot_H || '',
-        slot_Ls: restoreData.slot_Ls || '',
-        result: restoreData.resultCache || this.data.result
+        rho_wet: restoreValue(restoreData.rho_wet),
+        isPowerLaw: restoreValue(restoreData.isPowerLaw, false),
+        viscosity: restoreValue(restoreData.viscosity),
+        K_val: restoreValue(restoreData.K_val),
+        n_val: restoreValue(restoreData.n_val),
+        pipe_Q: restoreValue(restoreData.pipe_Q),
+        pipe_D: restoreValue(restoreData.pipe_D),
+        pipe_L: restoreValue(restoreData.pipe_L),
+        pipe_dz: restoreValue(restoreData.pipe_dz),
+        pipe_K_loss: restoreValue(restoreData.pipe_K_loss),
+        slot_W: restoreValue(restoreData.slot_W),
+        slot_H: restoreValue(restoreData.slot_H),
+        slot_Ls: restoreValue(restoreData.slot_Ls),
+        result: this._sanitizeCachedResult(restoreData.resultCache)
       });
 
       wx.showToast({ title: '已回填历史数据', icon: 'success' });
@@ -83,7 +89,25 @@ Page({
   },
 
 
-  toggleModel(e) { this.setData({ isPowerLaw: e.detail.value, 'result.hasResult': false }); },
+  _emptyFluidResult() {
+    return {
+      hasResult: false, layoutMode: '',
+      total_dp: this.fmt(NaN),
+      p_dp: this.fmt(NaN), p_re: '-', p_visc: this.fmt(NaN), p_shear: this.fmt(NaN), p_turb: false,
+      p_failure: null, p_failure_text: '', p_ok: false,
+      s_dp: this.fmt(NaN), s_re: '-', s_visc: this.fmt(NaN), s_shear: this.fmt(NaN), s_turb: false,
+      s_failure: null, s_failure_text: '', s_ok: false
+    }
+  },
+
+  _sanitizeCachedResult(cache) {
+    if (!cache || !cache.hasResult || cache.p_turb || cache.s_turb || cache.p_failure || cache.s_failure) {
+      return this._emptyFluidResult()
+    }
+    return Object.assign(this._emptyFluidResult(), cache)
+  },
+
+  toggleModel(e) { this.setData({ isPowerLaw: e.detail.value, result: this._emptyFluidResult() }); },
   toggleFormula() { this.setData({ showFormula: !this.data.showFormula }); },
 
   onInput(e) {
@@ -91,7 +115,7 @@ Page({
     const field = e.currentTarget.dataset.field;
     const value = e.detail.value;
 
-    this.setData({ [field]: value, [`errors.${field}`]: false, pipeMissingText: '', slotMissingText: '' });
+    this.setData({ [field]: value, [`errors.${field}`]: false, pipeMissingText: '', slotMissingText: '', result: this._emptyFluidResult() });
     // ★ 触发防抖自动计算
     if (this._debouncedCalc) this._debouncedCalc();
   },
@@ -272,7 +296,7 @@ Page({
       layoutMode,
       total_dp: hasResult ? this.fmt(pipePressure + slotPressure) : empty,
       p_dp: hasPipe ? pipePart.dp : empty,
-      p_re: hasPipe ? pipePart.re : empty,
+      p_re: hasPipe ? pipePart.re : '-',
       p_visc: hasPipe ? pipePart.viscosity : empty,
       p_shear: hasPipe ? pipePart.shear : empty,
       p_turb: false,
@@ -282,8 +306,9 @@ Page({
       p_regime: hasPipe ? pipePart.regime : null,
       p_pressure_pa: hasPipe ? pipePart.pressureTerms : null,
       p_failure: failures.pipe || null,
+      p_failure_text: failures.pipe ? this._getFluidFailureText(failures.pipe) : '',
       s_dp: hasSlot ? slotPart.dp : empty,
-      s_re: hasSlot ? slotPart.re : empty,
+      s_re: hasSlot ? slotPart.re : '-',
       s_visc: hasSlot ? slotPart.viscosity : empty,
       s_shear: hasSlot ? slotPart.shear : empty,
       s_turb: false,
@@ -292,7 +317,8 @@ Page({
       s_model: hasSlot ? slotPart.model : null,
       s_regime: hasSlot ? slotPart.regime : null,
       s_pressure_pa: hasSlot ? slotPart.pressureTerms : null,
-      s_failure: failures.slot || null
+      s_failure: failures.slot || null,
+      s_failure_text: failures.slot ? this._getFluidFailureText(failures.slot) : ''
     };
   },
 
@@ -325,9 +351,15 @@ Page({
   },
 
   _getFluidFailureMessage(failure) {
-    if (failure.errorCode === ERROR_CODES.MODEL_OUT_OF_RANGE) return '超出层流适用范围';
-    if (failure.errorCode === ERROR_CODES.NUMERIC_ERROR) return '计算数值异常';
-    return '输入参数无效';
+    return this._getFluidFailureText(failure)
+  },
+
+  _getFluidFailureText(failure) {
+    if (!failure) return ''
+    if (failure.reason === 'slot_aspect_ratio_below_limit') return '宽高比 W/H < 10，不满足宽缝近似'
+    if (failure.reason === 'laminar_reynolds_limit_exceeded') return '超过 Re 2100 层流筛查边界，当前模型不适用'
+    if (failure.errorCode === ERROR_CODES.NUMERIC_ERROR) return '中间数值溢出或非有限，无法发布结果'
+    return '输入参数无效，请检查单位、正值和损失系数'
   },
 
   // 🔥 核心：确保使用的是自定义弹窗，避免白色背景 🔥
@@ -464,20 +496,20 @@ Page({
 
     if (raw) {
       this.setData({
-        rho_wet: raw.rho_wet,
-        isPowerLaw: raw.isPowerLaw,
-        viscosity: raw.viscosity,
-        K_val: raw.K_val,
-        n_val: raw.n_val,
-        pipe_Q: raw.pipe_Q,
-        pipe_D: raw.pipe_D,
-        pipe_L: raw.pipe_L,
-        pipe_dz: raw.pipe_dz,
-        pipe_K_loss: raw.pipe_K_loss,
-        slot_W: raw.slot_W,
-        slot_H: raw.slot_H,
-        slot_Ls: raw.slot_Ls,
-        result: raw.resultCache || { hasResult: false }
+        rho_wet: restoreValue(raw.rho_wet),
+        isPowerLaw: restoreValue(raw.isPowerLaw, false),
+        viscosity: restoreValue(raw.viscosity),
+        K_val: restoreValue(raw.K_val),
+        n_val: restoreValue(raw.n_val),
+        pipe_Q: restoreValue(raw.pipe_Q),
+        pipe_D: restoreValue(raw.pipe_D),
+        pipe_L: restoreValue(raw.pipe_L),
+        pipe_dz: restoreValue(raw.pipe_dz),
+        pipe_K_loss: restoreValue(raw.pipe_K_loss),
+        slot_W: restoreValue(raw.slot_W),
+        slot_H: restoreValue(raw.slot_H),
+        slot_Ls: restoreValue(raw.slot_Ls),
+        result: this._sanitizeCachedResult(raw.resultCache)
       });
       this.closeHistoryModal();
       wx.showToast({ title: '参数已填入', icon: 'success' });
@@ -487,7 +519,10 @@ Page({
   saveHistory() {
     const d = this.data;
     const r = d.result;
-    if (!r.hasResult) return;
+    if (!r.hasResult || r.p_failure || r.s_failure) {
+      wx.showToast({ title: '当前模型不适用，不能保存', icon: 'none' })
+      return
+    }
 
     const fmtStr = (obj) => obj.s ? (obj.b + 'e' + obj.p) : obj.b;
 
@@ -498,12 +533,15 @@ Page({
     ];
     if (d.pipe_D) displayData.push({ k: '【输入】管径D', v: d.pipe_D + ' mm' });
     if (d.slot_H) displayData.push({ k: '【输入】模头H', v: d.slot_H + ' μm' });
+    if (r.p_model) displayData.push({ k: '【模型】管路', v: `${r.p_model} / ${r.p_regime}` });
+    if (r.s_model) displayData.push({ k: '【模型】狭缝', v: `${r.s_model} / ${r.s_regime}` });
 
     const rawData = {
       rho_wet: d.rho_wet, isPowerLaw: d.isPowerLaw, viscosity: d.viscosity,
       K_val: d.K_val, n_val: d.n_val,
       pipe_Q: d.pipe_Q, pipe_D: d.pipe_D, pipe_L: d.pipe_L, pipe_dz: d.pipe_dz, pipe_K_loss: d.pipe_K_loss,
       slot_W: d.slot_W, slot_H: d.slot_H, slot_Ls: d.slot_Ls,
+      calculationVersion: 2,
       resultCache: d.result
     };
 

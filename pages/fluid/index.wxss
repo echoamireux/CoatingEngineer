@@ -555,7 +555,10 @@ page {
 }
 
 .warn-bar {
-  font-size: 26rpx; /* INCREASED SIZE */
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  font-size: 24rpx;
   color: #f59e0b;
   text-align: center;
   margin-bottom: 12rpx;
@@ -563,6 +566,15 @@ page {
   padding: 12rpx;
   border-radius: 8rpx;
   border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.formula-note {
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1px dashed var(--border);
+  color: var(--text-sub);
+  font-size: 22rpx;
+  line-height: 1.55;
 }
 
 /* Modals */

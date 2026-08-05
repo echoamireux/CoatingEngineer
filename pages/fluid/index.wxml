@@ -18,7 +18,7 @@
       <view class="tool-btn" bindtap="openHistoryModal" hover-class="tool-hover">
         <ui-icon name="history" />
       </view>
-      <view class="tool-btn" bindtap="saveHistory" wx:if="{{result.hasResult}}" hover-class="tool-hover">
+      <view class="tool-btn" bindtap="saveHistory" wx:if="{{result.hasResult && !result.p_failure && !result.s_failure}}" hover-class="tool-hover">
         <ui-icon name="save" color="var(--primary)" />
       </view>
       <view class="tool-btn" bindtap="confirmReset" hover-class="tool-hover">
@@ -176,6 +176,11 @@
       </view>
   </view>
 
+  <view class="warn-bar" wx:if="{{result.p_failure || result.s_failure}}">
+    <text wx:if="{{result.p_failure}}">管路：{{result.p_failure_text}}</text>
+    <text wx:if="{{result.s_failure}}">狭缝：{{result.s_failure_text}}</text>
+  </view>
+
   <ui-card class="result-card" wx:if="{{result.hasResult}}">
     <!-- Integrated Total Result (moved from footer) -->
     <view class="result-total-header">
@@ -191,8 +196,6 @@
         </view>
     </view>
     <view class="h-divider" style="margin: 24rpx 0; border-bottom: 1px dashed rgba(255,255,255,0.1);"></view>
-
-    <view class="warn-bar" wx:if="{{result.p_turb || result.s_turb}}">⚠️ 检测到湍流 (Re>2300)，压降参考价值较低</view>
 
     <!-- DUAL COLUMN LAYOUT -->
     <block wx:if="{{result.layoutMode === 'dual'}}">
@@ -390,19 +393,20 @@
       <scroll-view scroll-y class="fm-scroll">
         <view class="f-box">
           <view class="ft">1. 幂律模型 (Power Law)</view>
-          <view class="fm-row">η_eff = K·(γ_wall)<text class="sup">n-1</text></view>
+          <view class="fm-row">τ_wall = K·(γ_wall)<text class="sup">n</text></view>
           <view class="legend-grid">
             <view><text>K</text> 稠度系数 (Pa·sⁿ)</view>
             <view><text>n</text> 幂律指数 (无)</view>
-            <view><text>γ_wall</text> 壁面剪切速率 (s⁻¹)</view>
+            <view><text>τ_wall</text> 壁面剪切应力 (Pa)</view>
+            <view><text>μ_app</text> 表观黏度 = τ_wall/γ_wall (仅用于筛查)</view>
           </view>
         </view>
         <view class="f-box">
           <view class="ft">2. 圆管压降 (Pipe ΔP)</view>
           <view class="fm-row"><text>ΔP = </text>
             <view class="frac">
-              <view class="n">128·η_eff·L·Q</view>
-              <view class="d">π·D⁴</view>
+              <view class="n">4·L·τ_wall</view>
+              <view class="d">D</view>
             </view><text> + ρgΔz + ΣK·</text>
             <view class="frac">
               <view class="n">ρv²</view>
@@ -440,8 +444,8 @@
           <view class="ft">3. 狭缝压降 (Slot ΔP)</view>
           <view class="fm-row"><text>ΔP = </text>
             <view class="frac">
-              <view class="n">12·η_eff·Ls·Q</view>
-              <view class="d">W·H³</view>
+              <view class="n">2·Ls·τ_wall</view>
+              <view class="d">H</view>
             </view>
           </view>
           <view class="fm-row-split">
@@ -468,6 +472,7 @@
             <view><text>W</text> 涂布幅宽 (m)</view>
             <view><text>v</text> 流速 (m/s)</view>
           </view>
+          <view class="formula-note">狭缝使用完整间隙 H 的宽缝近似，要求 W/H ≥ 10；表观 Re 仅作层流筛查，Re ≤ 2100 也不替代完整流变和入口评估。</view>
         </view>
       </scroll-view>
     </view>
@@ -582,99 +587,6 @@
           </view>
         </view>
       </scroll-view>
-    </view>
-  </view>
-
-  <view class="modal-mask center-modal" wx:if="{{showFormula}}">
-    <view class="fm-card dark-theme-fix">
-      <view class="fm-head">
-        <view class="fm-title highlight">计算原理</view>
-        <view class="close-icon" bindtap="toggleFormula">×</view>
-      </view>
-      <scroll-view scroll-y class="fm-scroll">
-        <view class="f-box">
-          <view class="ft">1. 幂律模型 (Power Law)</view>
-          <view class="fm-row">η_eff = K·(γ_wall)<text class="sup">n-1</text></view>
-          <view class="legend-grid">
-            <view><text>K</text> 稠度系数 (Pa·sⁿ)</view>
-            <view><text>n</text> 幂律指数 (无)</view>
-            <view><text>γ_wall</text> 壁面剪切速率 (s⁻¹)</view>
-          </view>
-        </view>
-        <view class="f-box">
-          <view class="ft">2. 圆管压降 (Pipe ΔP)</view>
-          <view class="fm-row"><text>ΔP = </text>
-            <view class="frac">
-              <view class="n">128·η_eff·L·Q</view>
-              <view class="d">π·D⁴</view>
-            </view><text> + ρgΔz + ΣK·</text>
-            <view class="frac">
-              <view class="n">ρv²</view>
-              <view class="d">2</view>
-            </view>
-          </view>
-          <view class="fm-row-split">
-            <view class="fm-item"><text>γ_wall = </text>
-              <view class="frac">
-                <view class="n">3n+1</view>
-                <view class="d">4n</view>
-              </view><text> · </text>
-              <view class="frac">
-                <view class="n">32·Q</view>
-                <view class="d">π·D³</view>
-              </view>
-            </view>
-            <view class="fm-item"><text>v = </text>
-              <view class="frac">
-                <view class="n">4·Q</view>
-                <view class="d">π·D²</view>
-              </view>
-            </view>
-          </view>
-          <view class="legend-grid">
-            <view><text>D</text> 管道内径 (m)</view>
-            <view><text>L</text> 管道长度 (m)</view>
-            <view><text>Q</text> 流量 (m³/s)</view>
-            <view><text>v</text> 流速 (m/s)</view>
-            <view><text>ρ</text> 湿胶密度 (kg/m³)</view>
-            <view><text>Δz</text> 高程差 (m)</view>
-          </view>
-        </view>
-        <view class="f-box">
-          <view class="ft">3. 狭缝压降 (Slot ΔP)</view>
-          <view class="fm-row"><text>ΔP = </text>
-            <view class="frac">
-              <view class="n">12·η_eff·Ls·Q</view>
-              <view class="d">W·H³</view>
-            </view>
-          </view>
-          <view class="fm-row-split">
-            <view class="fm-item"><text>γ_wall = </text>
-              <view class="frac">
-                <view class="n">2n+1</view>
-                <view class="d">3n</view>
-              </view><text> · </text>
-              <view class="frac">
-                <view class="n">6·Q</view>
-                <view class="d">W·H²</view>
-              </view>
-            </view>
-            <view class="fm-item"><text>v = </text>
-              <view class="frac">
-                <view class="n">Q</view>
-                <view class="d">W·H</view>
-              </view>
-            </view>
-          </view>
-          <view class="legend-grid">
-            <view><text>Ls</text> 模唇陆长 (m)</view>
-            <view><text>H</text> 垫片厚度 (m)</view>
-            <view><text>W</text> 涂布幅宽 (m)</view>
-            <view><text>v</text> 流速 (m/s)</view>
-          </view>
-        </view>
-      </scroll-view>
-      <!-- Removed bottom close button -->
     </view>
   </view>
 

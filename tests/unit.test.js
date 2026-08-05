@@ -419,6 +419,73 @@ test('流体页模型超范围时不得显示结果或成功提示', () => {
   expect(toasts[0].icon).toBe('none')
 })
 
+test('流体页应丢弃旧历史中的超范围结果并保留数值零输入', () => {
+  const pageConfig = loadFluidPageConfig()
+  const page = createFluidPage(pageConfig, {})
+  const originalWx = global.wx
+  const restoreData = Object.assign({}, fluidPageInput, {
+    pipe_dz: 0,
+    pipe_K_loss: 0,
+    resultCache: {
+      hasResult: true,
+      p_turb: true,
+      p_dp: { b: '999', p: 0, s: false },
+      total_dp: { b: '999', p: 0, s: false }
+    }
+  })
+  global.wx = {
+    getStorageSync(key) {
+      if (key === 'history_restore_data') return restoreData
+      if (key === 'history_restore_module') return 'fluid'
+      return ''
+    },
+    removeStorageSync() {},
+    showToast() {}
+  }
+  try {
+    page.restoreFromHistory()
+  } finally {
+    global.wx = originalWx
+  }
+  expect(page.data.pipe_dz).toBe(0)
+  expect(page.data.pipe_K_loss).toBe(0)
+  expect(page.data.result.hasResult).toBeFalsy()
+  expect(page.data.result.p_dp.b).toBe('-')
+})
+
+test('流体页存在模型失败诊断时应阻止保存历史', () => {
+  const pageConfig = loadFluidPageConfig()
+  const page = createFluidPage(pageConfig, {
+    result: {
+      hasResult: true,
+      p_failure: { errorCode: FLUID_ERROR_CODES.MODEL_OUT_OF_RANGE },
+      s_failure: null
+    }
+  })
+  const toasts = []
+  const originalWx = global.wx
+  global.wx = { showToast(options) { toasts.push(options) } }
+  try {
+    page.saveHistory()
+  } finally {
+    global.wx = originalWx
+  }
+  expect(toasts.length).toBe(1)
+  expect(toasts[0].title).toBe('当前模型不适用，不能保存')
+})
+
+test('流体公式弹窗应只有一个渲染源并与壁面剪切应力模型一致', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../pages/fluid/index.wxml'), 'utf8')
+  const modalCount = (source.match(/wx:if="\{\{showFormula\}\}"/g) || []).length
+  expect(modalCount).toBe(1)
+  expect(source.includes('τ_wall = K·(γ_wall)')).toBeTruthy()
+  expect(source.includes('4·L·τ_wall')).toBeTruthy()
+  expect(source.includes('2·Ls·τ_wall')).toBeTruthy()
+  expect(source.includes('W/H ≥ 10')).toBeTruthy()
+  expect(source.includes('128·η_eff')).toBeFalsy()
+  expect(source.includes('12·η_eff')).toBeFalsy()
+})
+
 // ============================================================
 // 3. cost-calc.js 测试
 // ============================================================
