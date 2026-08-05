@@ -7,7 +7,7 @@ const CACHE_KEY = 'handbook_cache'
 const CACHE_VERSION = 'v2.0.0'
 const CACHE_EXPIRE_DAYS = 30
 
-const { getHandbookDataMap, searchHandbook } = require('../data')
+const { getHandbookDataMap, searchHandbook } = require('../data/index')
 
 const allData = getHandbookDataMap()
 

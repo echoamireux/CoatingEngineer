@@ -5,7 +5,7 @@ const {
   getGlossaryTerms,
   findGlossaryTerm,
   searchHandbook
-} = require('../data')
+} = require('../data/index')
 
 Page({
   data: {

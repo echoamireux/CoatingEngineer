@@ -1,5 +1,5 @@
 const { initTheme } = require('../../../utils/common')
-const { getArticle } = require('../data')
+const { getArticle } = require('../data/index')
 
 Page({
   data: {

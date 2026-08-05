@@ -3,7 +3,7 @@ const {
   getHandbookCards,
   findGlossaryTerm,
   searchHandbook
-} = require('./data')
+} = require('./data/index')
 
 Page({
   data: {

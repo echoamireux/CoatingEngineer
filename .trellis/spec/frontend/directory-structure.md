@@ -50,8 +50,13 @@ used by the component being edited.
 - Put static handbook datasets under `pages/handbook/data/` because they are
   owned only by that feature. Register datasets once in
   `pages/handbook/data/index.js`; handbook pages, search, and offline storage
-  consume that registry instead of importing individual datasets or defining
-  private module maps.
+  consume that registry through an explicit `require('./data/index')` or
+  `require('../data/index')` path instead of importing individual datasets,
+  defining private module maps, or relying on directory-entry resolution.
+  Node resolves `require('./data')` to `data/index.js`, but the native WeChat
+  Mini Program runtime does not; directory-style imports can compile in Node
+  tests and still produce a runtime `module '.../data.js' is not defined`
+  error in Developer Tools.
 - Put reusable calculation, validation, formatting, theme, cloud-call, and
   history logic under `utils/`. `utils/cost-calc.js` and `utils/validator.js`
   are pure enough for Node tests; `utils/common.js` also contains platform
@@ -96,6 +101,9 @@ used by the component being edited.
 - Adding only JS/WXML and forgetting the corresponding JSON registration.
 - Adding a page directory without adding its route to `app.json`.
 - Putting feature-only handbook data in global `utils/`.
+- Importing the handbook registry with `require('./data')` or
+  `require('../data')`; always name the `/index` entry explicitly for the
+  native Mini Program resolver.
 - Creating React-style `hooks/`, JSX, CSS modules, or a `src/` hierarchy that
   the native runtime does not use.
 - Moving one file of a four-file bundle without updating registry paths and

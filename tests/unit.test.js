@@ -450,6 +450,83 @@ test('手册公式参数符号列应禁止公式内部换行', () => {
 // ============================================================
 console.log('\n📁 Testing 手册内容契约')
 
+test('手册运行时代码应显式导入数据注册表入口', () => {
+  const runtimeFiles = [
+    '../pages/handbook/index.js',
+    '../pages/handbook/category/index.js',
+    '../pages/handbook/detail/index.js',
+    '../pages/handbook/utils/offline-storage.js'
+  ]
+
+  const hasDirectoryImport = runtimeFiles.some(relativePath => {
+    const source = fs.readFileSync(path.join(__dirname, relativePath), 'utf8')
+    return /require\(['"](?:\.\.\/)*data['"]\)/.test(source)
+  })
+  const allUseExplicitRegistry = runtimeFiles.every(relativePath => {
+    const source = fs.readFileSync(path.join(__dirname, relativePath), 'utf8')
+    return /require\(['"][^'"]*data\/index['"]\)/.test(source)
+  })
+
+  expect(hasDirectoryImport).toBeFalsy()
+  expect(allUseExplicitRegistry).toBeTruthy()
+})
+
+function loadHandbookRuntimePageConfigs() {
+  const runtimeFiles = [
+    ['index', '../pages/handbook/index.js'],
+    ['category', '../pages/handbook/category/index.js'],
+    ['detail', '../pages/handbook/detail/index.js']
+  ]
+  const originalPage = global.Page
+  const configs = {}
+  let currentName = ''
+  global.Page = config => { configs[currentName] = config }
+
+  try {
+    runtimeFiles.forEach(([name, relativePath]) => {
+      currentName = name
+      const pagePath = require.resolve(relativePath)
+      delete require.cache[pagePath]
+      require(relativePath)
+    })
+    const offlinePath = require.resolve('../pages/handbook/utils/offline-storage.js')
+    delete require.cache[offlinePath]
+    configs.offline = require('../pages/handbook/utils/offline-storage.js')
+  } finally {
+    global.Page = originalPage
+  }
+
+  return configs
+}
+
+test('手册页面和离线模块可在 Node 模拟的原生入口中加载', () => {
+  const configs = loadHandbookRuntimePageConfigs()
+  expect(typeof configs.index.searchAll).toBe('function')
+  expect(typeof configs.category.loadCategoryData).toBe('function')
+  expect(typeof configs.detail.loadDetailData).toBe('function')
+  expect(typeof configs.offline.getCategoryData).toBe('function')
+
+  const categoryPage = {
+    data: { categoryId: 'testing', title: '', subcategories: [] },
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+  const originalWx = global.wx
+  global.wx = { setNavigationBarTitle() {} }
+  try {
+    configs.category.loadCategoryData.call(categoryPage, 'testing', 'adhesion')
+  } finally {
+    global.wx = originalWx
+  }
+  expect(categoryPage.data.subcategories[0].id).toBe('psa')
+
+  const detailPage = {
+    data: { sections: [], articleMeta: {} },
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+  configs.detail.loadDetailData.call(detailPage, 'testing', 'fluid-viscosity')
+  expect(detailPage.data.sections.some(section => section.type === 'diagram')).toBeTruthy()
+})
+
 test('手册注册表应包含七个稳定模块', () => {
   const ids = handbookModules.map(module => module.id).join(',')
   expect(ids).toBe('glossary,materials,equipment,process,coating-theory,testing,troubleshoot')
@@ -660,20 +737,7 @@ test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
 })
 
 function loadHandbookPageConfig() {
-  const pagePath = require.resolve('../pages/handbook/index.js')
-  delete require.cache[pagePath]
-
-  const originalPage = global.Page
-  let pageConfig = null
-  global.Page = config => { pageConfig = config }
-
-  try {
-    require('../pages/handbook/index.js')
-  } finally {
-    global.Page = originalPage
-  }
-
-  return pageConfig
+  return loadHandbookRuntimePageConfigs().index
 }
 
 test('手册搜索点击应保持词条弹窗和文章详情路由', () => {
