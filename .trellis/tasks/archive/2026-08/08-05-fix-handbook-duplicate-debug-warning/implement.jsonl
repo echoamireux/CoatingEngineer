@@ -1,0 +1,2 @@
+{"file":".trellis/spec/frontend/state-management.md","reason":"保持名词库页面 data/setData 形状稳定，避免两个状态字段重复驱动同一列表。"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"遵循原生微信页面回归、稳定 wx:key 和调试器提示分类要求。"}

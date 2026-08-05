@@ -1,0 +1,2 @@
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"复核名词库唯一渲染源、回归测试和微信开发者工具提示边界。"}
+{"file":".trellis/spec/guides/git-commit-guidelines.md","reason":"确保修复、规范、归档和日志提交使用中文详细正文并可独立回退。"}

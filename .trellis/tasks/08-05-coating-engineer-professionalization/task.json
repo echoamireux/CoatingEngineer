@@ -24,7 +24,8 @@
     "08-05-expand-rd-fundamentals",
     "08-05-expand-curing-antistatic-additives",
     "08-05-expand-testing-reliability",
-    "08-05-local-custom-knowledge"
+    "08-05-local-custom-knowledge",
+    "08-05-fix-handbook-duplicate-debug-warning"
   ],
   "parent": null,
   "relatedFiles": [],
