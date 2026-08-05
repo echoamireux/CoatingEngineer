@@ -1193,6 +1193,8 @@ test('高分子结构文章应保留测量边界与条件性模型', () => {
   ;['凝胶分率不等于有效交联密度', '溶胀'].forEach(boundary => {
     expect(network.includes(boundary)).toBeTruthy()
   })
+  expect(network.includes('相互作模型')).toBeFalsy()
+  expect(compatibility.includes('相互作参数') || compatibility.includes('相互作差异')).toBeFalsy()
   ;['\\frac{G}{RT}', 'E \\approx 3G', '\\frac{E}{3RT}'].forEach(formulaPart => {
     expect(networkFormulas.some(formula => formula.includes(formulaPart))).toBeTruthy()
   })
@@ -1377,22 +1379,18 @@ test('HSP 作用球只应输出溶解或相容候选', () => {
   expect(hsp.includes('时判定为可溶')).toBeFalsy()
 })
 
-test('本批手册公式应通过生产解析器且不保留未知命令', () => {
-  const articleRefs = [
-    ['materials', 'surf-wetting'],
-    ['materials', 'surf-hsp'],
-    ['testing', 'fluid-viscosity'],
-    ['materials', 'adhesion-wetting-energy'],
-    ['materials', 'rheology-flow-curve'],
-    ['materials', 'rheology-thixotropy-yield'],
-    ['materials', 'rheology-viscoelasticity'],
-    ['materials', 'adhesive-system-pu']
-  ]
-  const formulas = articleRefs.reduce((result, [moduleId, itemId]) => {
-    const article = getArticle(moduleId, itemId)
-    return result.concat(article.sections
-      .filter(section => section.type === 'formula')
-      .map(section => section.formula))
+test('全部已注册手册文章公式应通过生产解析器且不保留未知命令', () => {
+  const formulas = handbookModules.reduce((moduleFormulas, module) => {
+    const articleFormulas = module.data.categories.reduce((categoryFormulas, category) => {
+      return category.items.reduce((itemFormulas, item) => {
+        const article = getArticle(module.id, item.id)
+        if (!article || !Array.isArray(article.sections)) return itemFormulas
+        return itemFormulas.concat(article.sections
+          .filter(section => section.type === 'formula')
+          .map(section => section.formula))
+      }, categoryFormulas)
+    }, [])
+    return moduleFormulas.concat(articleFormulas)
   }, [])
 
   ;['W_A', '\\eta_{app}', '\\tau = K', '\\tau = \\tau_y', 'De =', 'Wi =', 'R_{NCO/OH}', 'I_{NCO}', 'eq_{activeH}'].forEach(formulaPart => {

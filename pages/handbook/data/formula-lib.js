@@ -27,7 +27,6 @@ module.exports = {
   FOX_EQUATION: "\\frac{1}{Tg} = \\sum \\frac{W_i}{Tg_i}",
 
   // Testing & Quality Formulas (V5.0)
-  SHEAR_RATE_ISO: "\\dot{\\gamma} = \\frac{V}{h}",
   STORAGE_MODULUS: "G' = \\frac{\\tau_0}{\\gamma_0} \\cos \\delta",
   LOSS_MODULUS: "G'' = \\frac{\\tau_0}{\\gamma_0} \\sin \\delta",
   TAN_DELTA: "\\tan \\delta = \\frac{G''}{G'}",
