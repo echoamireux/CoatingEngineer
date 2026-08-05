@@ -36,6 +36,44 @@ const rdFundamentalsData = require('../pages/handbook/data/rd-fundamentals')
 const handbookFormulas = require('../pages/handbook/data/formula-lib')
 const offlineStorage = require('../pages/handbook/utils/offline-storage')
 
+function loadLatexFormulaMethods() {
+  const componentPath = require.resolve('../components/latex-formula/index.js')
+  const previousComponent = global.Component
+  let componentConfig
+
+  global.Component = config => {
+    componentConfig = config
+  }
+  delete require.cache[componentPath]
+  try {
+    require(componentPath)
+  } finally {
+    if (previousComponent === undefined) {
+      delete global.Component
+    } else {
+      global.Component = previousComponent
+    }
+  }
+
+  return componentConfig.methods
+}
+
+function findUnknownLatexCommands(value, result = []) {
+  if (Array.isArray(value)) {
+    value.forEach(item => findUnknownLatexCommands(item, result))
+    return result
+  }
+  if (!value || typeof value !== 'object') return result
+
+  if (typeof value.content === 'string' && value.content.startsWith('\\')) {
+    result.push(value.content)
+  }
+  Object.keys(value).forEach(key => findUnknownLatexCommands(value[key], result))
+  return result
+}
+
+const latexFormulaMethods = loadLatexFormulaMethods()
+
 // 简易测试框架
 let passCount = 0
 let failCount = 0
@@ -1054,6 +1092,99 @@ test('黏弹性文章应绑定模式、时间尺度和筛选窗口边界', () =>
   })
   ;['\\log_{10} a_T', 'C_1', 'C_2', 'E_a', '2.303R', '\\frac{1}{T}', '\\frac{1}{T_r}'].forEach(formulaPart => {
     expect(tts.includes(formulaPart)).toBeTruthy()
+  })
+})
+
+test('接触角与 Young 方程应保留物理范围和真实表面边界', () => {
+  const wetting = JSON.stringify(getArticle('materials', 'surf-wetting').sections)
+
+  expect(wetting.includes('θ < 0°')).toBeFalsy()
+  expect(wetting.includes('0° ≤ θ ≤ 180°')).toBeTruthy()
+  expect(wetting.includes('θ = 0°') && wetting.includes('理想完全润湿极限')).toBeTruthy()
+  ;['理想平整', '刚性', '化学均一', '非反应', '平衡接触角'].forEach(boundary => {
+    expect(wetting.includes(boundary)).toBeTruthy()
+  })
+  ;['前进角', '后退角', '滞后', '动态涂布', '静态角'].forEach(boundary => {
+    expect(wetting.includes(boundary)).toBeTruthy()
+  })
+  expect(wetting.includes('固-气表面自由能')).toBeTruthy()
+  expect(wetting.includes('固-气表面张力')).toBeFalsy()
+})
+
+test('表面自由能与液体表面张力比较只能作润湿初筛', () => {
+  const materialsSurface = JSON.stringify(getArticle('materials', 'surf-energy').sections)
+  const testingSurface = JSON.stringify(getArticle('testing', 'fluid-surface').sections)
+
+  ;[materialsSurface, testingSurface].forEach(content => {
+    expect(content.includes('初筛')).toBeTruthy()
+    ;['γsl', '极性', '色散', '粗糙度', '污染', '动态接触线'].forEach(boundary => {
+      expect(content.includes(boundary)).toBeTruthy()
+    })
+  })
+  expect(materialsSurface.includes('低 10 mN/m')).toBeFalsy()
+  expect(materialsSurface.includes('液体会自动收缩成球')).toBeFalsy()
+  expect(testingSurface.includes('σ_液 < σ_固')).toBeFalsy()
+  expect(testingSurface.includes('σ_液 > σ_固')).toBeFalsy()
+})
+
+test('达因笔应表示润湿张力等级而非严格表面自由能', () => {
+  const dyne = JSON.stringify(getArticle('testing', 'sub-dyne').sections)
+
+  expect(dyne.includes('ASTM D2578')).toBeTruthy()
+  ;['PE/PP', '规定试液', '观察时间', '润湿张力', '临界润湿等级', '不等于严格的表面自由能', '商用达因笔', '不应默认等同'].forEach(boundary => {
+    expect(dyne.includes(boundary)).toBeTruthy()
+  })
+  ;['探针液', '计算模型', '示例', '项目方法'].forEach(boundary => {
+    expect(dyne.includes(boundary)).toBeTruthy()
+  })
+  expect(dyne.includes('> 38-42 dyne (适合涂布)')).toBeFalsy()
+  expect(dyne.includes('38-42 dyne') && dyne.includes('通用目标')).toBeFalsy()
+})
+
+test('HSP 作用球只应输出溶解或相容候选', () => {
+  const hspArticle = getArticle('materials', 'surf-hsp')
+  const hsp = JSON.stringify(hspArticle.sections)
+  const hspFormula = hspArticle.sections.find(section => section.type === 'formula').formula
+
+  expect(hsp.includes('RED < 1')).toBeTruthy()
+  expect(hspFormula.includes('R_a') && hspFormula.includes('R_0')).toBeTruthy()
+  ;['\\Delta\\delta_d', '\\Delta\\delta_p', '\\Delta\\delta_h'].forEach(component => {
+    expect(hspFormula.includes(component)).toBeTruthy()
+  })
+  ;['实验拟合', '作用球', '候选', '不保证', 'MPa^0.5', 'RED 无量纲', '温度', '浓度', '分子量', '固化后'].forEach(boundary => {
+    expect(hsp.includes(boundary)).toBeTruthy()
+  })
+  expect(hspFormula.includes('\\quad')).toBeFalsy()
+  expect(hsp.includes('时判定为相容')).toBeFalsy()
+  expect(hsp.includes('时判定为可溶')).toBeFalsy()
+})
+
+test('本批手册公式应通过生产解析器且不保留未知命令', () => {
+  const articleRefs = [
+    ['materials', 'surf-wetting'],
+    ['materials', 'surf-hsp'],
+    ['testing', 'fluid-viscosity']
+  ]
+  const formulas = articleRefs.reduce((result, [moduleId, itemId]) => {
+    const article = getArticle(moduleId, itemId)
+    return result.concat(article.sections
+      .filter(section => section.type === 'formula')
+      .map(section => section.formula))
+  }, [])
+
+  formulas.forEach(formula => {
+    const parser = Object.assign({}, latexFormulaMethods)
+    const ast = parser.buildAST(parser.tokenize(formula))
+    expect(findUnknownLatexCommands(ast).length).toBe(0)
+  })
+})
+
+test('粘度与流变入口应按实际设备和模头范围选择方法', () => {
+  const viscosity = JSON.stringify(getArticle('testing', 'fluid-viscosity').sections)
+
+  expect(viscosity.includes('通常高达 1,000-10,000 s⁻¹')).toBeFalsy()
+  ;['Brookfield', '表观粘度', '普通转子', '不能直接给出', '通用剪切速率', '示例', '按仪器方法', 'Q', '完整模头流道间隙', '宽度', '几何', '流变模型', '实际剪切范围', '流动曲线'].forEach(boundary => {
+    expect(viscosity.includes(boundary)).toBeTruthy()
   })
 })
 

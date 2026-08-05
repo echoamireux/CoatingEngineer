@@ -25,7 +25,7 @@ module.exports = {
         { id: 'sub-thickness', title: '厚度测量', brief: 'ASTM D374 (千分尺)' },
         { id: 'sub-release', title: '离型力', brief: 'FTM 3 / FTM 10' },
         { id: 'sub-sas', title: '残余粘着率 (SAS)', brief: 'FTM 11 (硅油转移)' },
-        { id: 'sub-dyne', title: '表面能', brief: 'ASTM D2578 (达因笔)' }
+        { id: 'sub-dyne', title: '润湿张力与达因笔', brief: 'ASTM D2578 / 项目方法' }
       ]
     },
     {
@@ -83,28 +83,29 @@ module.exports = {
     // === 1. Fluid (V6.5 Localized) ===
     'fluid-viscosity': {
       sections: [
-        { type: 'text', content: '粘度 (Viscosity) 是涂布工艺窗口的核心。需区分单点粘度(QC)与流变行为(研发)。' },
+        { type: 'text', content: '粘度 (Viscosity) 是涂布工艺窗口的核心。对于非牛顿流体，Brookfield 单点结果是依赖转子、转速、容器和读数时间的表观粘度；普通转子不能直接给出可跨条件比较的通用剪切速率。需区分单点粘度 (QC) 与流变行为 (研发)。' },
         // V6.5 Canvas Diagram
         { type: 'diagram', mode: 'viscosity', caption: 'Brookfield 旋转粘度计原理' },
 
-        { type: 'standard-card', title: '粘度测试 SOP 参数', items: [
-           { label: '温度控制', value: '25.0 ± 0.1 °C' },
-           { label: '转子选择', value: '使扭矩保持在 10-90%' },
-           { label: '转速设定', value: '需检查触变性 (如 10/100 rpm)' },
-           { label: '测试容器', value: '标准烧杯 (避免壁效应)' }
+        { type: 'standard-card', title: 'Brookfield 单点粘度记录参数', items: [
+           { label: '温度控制', value: '25.0 ± 0.1 °C 仅为示例，按仪器方法或项目方法规定' },
+           { label: '转子选择', value: '按仪器方法选择转子，并在制造商建议扭矩区间内测试' },
+           { label: '转速设定', value: '10/100 rpm 仅为触变检查示例，需报告实际转速与读数时间' },
+           { label: '测试容器', value: '按仪器方法规定容器、装样量、浸入深度与防壁效应条件' }
         ]},
 
-        { type: 'table', title: '常用测试方法', headers: ['方法', '设备', '剪切速率', '用途'], rows: [
-          ['旋转法', 'Brookfield', '0.1-100 s⁻¹', '出货QC'],
-          ['流变仪', 'Rheometer', '0.01-10⁴ s⁻¹', '触变性分析'],
+        { type: 'table', title: '常用测试方法', headers: ['方法', '设备', '剪切范围说明', '用途'], rows: [
+          ['旋转法', 'Brookfield', '依转子、转速与几何换算，不能用固定范围代替', '规定条件下的出货 QC'],
+          ['流变仪', 'Rheometer', '依夹具、间隙、扭矩和惯性能力确定', '流动曲线与触变性分析'],
           ['杯式法', 'Ford/Zahn Cup', '重力流出', '现场粗测']
         ]},
-        { type: 'formula', title: '剪切速率估算', formula: Formulas.SHEAR_RATE_ISO || "\\dot{\\gamma} = \\frac{V}{h}", description: '简单剪切模型', params: [
-           { symbol: '\\dot{\\gamma}', desc: '剪切速率 (1/s)' },
-           { symbol: 'V', desc: '涂布速度 (m/s)' },
-           { symbol: 'h', desc: '湿膜厚度 (m)' }
+        { type: 'formula', title: '狭缝流道表观壁面剪切速率估算', formula: "\\dot{\\gamma}_{app} \\approx \\frac{6Q}{b h^2}", description: '适用于宽度远大于间隙的平行狭缝牛顿流体量级估算；复杂流道和非牛顿流体需使用对应几何与流变模型修正', params: [
+           { symbol: '\\dot{\\gamma}_{app}', desc: '表观壁面剪切速率 (1/s)' },
+           { symbol: 'Q', desc: '通过模头的体积流量 (m³/s)' },
+           { symbol: 'b', desc: '有效流道宽度 (m)' },
+           { symbol: 'h', desc: '两壁之间的完整模头流道间隙 (m)' }
         ]},
-        { type: 'tip', tipType: 'warning', content: '狭缝涂布模头内的剪切速率通常高达 1,000-10,000 s⁻¹，仅测低剪粘度不足以预测涂布性。' }
+        { type: 'tip', tipType: 'warning', content: '应根据实际设备的流量 Q、模头间隙、宽度、流道几何和流变模型估算工艺剪切范围，再在覆盖实际剪切范围的条件下测量流动曲线；单点低剪粘度不足以预测涂布性。' }
       ]
     },
     'fluid-solid': {
@@ -135,10 +136,12 @@ module.exports = {
     },
     'fluid-surface': {
       sections: [
-        { type: 'text', content: '液体表面张力决定了能否润湿基材。' },
-        { type: 'table', title: '润湿准则', headers: ['关系', '结果'], rows: [
-          ['σ_液 < σ_固', '铺展良好 (Wetting)'],
-          ['σ_液 > σ_固', '缩孔 (Dewetting/Cratering)']
+        { type: 'text', content: '液体表面张力与固体表面自由能的简单大小比较只能作为润湿初筛，不能单独判定铺展或缩孔。' },
+        { type: 'list', items: [
+          '界面项：Young 方程还包含固-液界面张力 γsl，两个总量不能替代完整界面平衡',
+          '分量匹配：需结合探针液和计算模型分析极性分量、色散分量及其匹配关系',
+          '样品状态：基材粗糙度、污染、电晕时效和添加剂迁移会改变接触角结果',
+          '动态验证：静态表面测试还需结合涂布速度、流变和动态接触线稳定性'
         ]},
         { type: 'tip', tipType: 'warning', content: '添加流平剂可以降低液体表面张力，但过量可能导致层间附着力下降。' }
       ]
@@ -222,17 +225,20 @@ module.exports = {
     },
     'sub-dyne': {
       sections: [
-         { type: 'text', content: '表面能测试用于确认基材是否经过电晕处理(Corona)，确保涂布液能铺展。' },
+         { type: 'text', content: 'ASTM D2578 以 PE/PP 薄膜为适用对象，使用规定试液并在规定观察时间内判读液膜状态，输出润湿张力或临界润湿等级；该结果适合电晕处理的快速过程比较，但不等于严格的表面自由能。' },
          {
            type: 'standard-card',
-           title: '表面能测试 SOP',
+           title: '润湿张力测试入口',
            items: [
-             { label: '达因笔法', value: 'ASTM D2578 (快速检测)' },
-             { label: '接触角法', value: 'ASTM D7490 (实验室级)' },
-             { label: '判定标准', value: '液体收缩时间 > 2秒' },
-             { label: '目标值', value: '> 38-42 dyne (适合涂布)' }
+             { label: '标准边界', value: 'ASTM D2578 面向 PE/PP 薄膜；其他基材应定义并注明项目方法' },
+             { label: '标准试液法', value: '按适用标准版本使用规定试液，并记录试液等级、测试面和环境条件' },
+             { label: '商用达因笔', value: '记录品牌、批次、测试面和环境条件；项目快速法不应默认等同 ASTM D2578 标准试液法' },
+             { label: '观察时间', value: '2 秒仅为判读参数示例，实际按适用标准版本或项目方法要求执行' },
+             { label: '结果报告', value: '报告润湿张力/临界润湿等级及单位，不直接换算固体表面自由能' },
+             { label: '接触角法', value: '表面自由能分量结果依赖探针液组合和计算模型，应完整报告方法' }
            ]
-         }
+         },
+         { type: 'tip', tipType: 'warning', content: '达因等级不是所有胶系的通用合格线。应按具体涂布液、基材、老化时间和客户规范建立项目方法，并用实际涂布与附着结果验证。' }
       ]
     },
 

@@ -75,7 +75,7 @@ const baseMaterialsData = {
       icon: '💧',
       items: [
         { id: 'surf-wetting', title: '接触角与润湿', brief: '杨氏方程与判据' },
-        { id: 'surf-energy', title: '表面能与达因值', brief: '测试方法与匹配原则' },
+        { id: 'surf-energy', title: '表面自由能与润湿张力', brief: '测试方法与适用边界' },
         { id: 'surf-hsp', title: '溶解度参数', brief: 'HSP相似相溶原理' }
       ]
     }
@@ -328,41 +328,45 @@ const baseMaterialsData = {
     },
     'surf-wetting': {
       sections: [
-        { type: 'text', content: '润湿是涂布的第一步。只有液体在固体表面良好铺展，才能形成均匀的涂层。' },
-        { type: 'formula', title: '杨氏方程 (Young Equation)', formula: '\\gamma_{sv} = \\gamma_{sl} + \\gamma_{lv} \\cdot \\cos\\theta', description: '描述气-液-固三相界面的平衡关系', params: [
+        { type: 'text', content: '润湿是涂布的第一步。接触角的物理范围为 0° ≤ θ ≤ 180°；θ = 0° 表示理想完全润湿极限，但形成稳定、均匀涂层还取决于流变、涂布速度与动态界面行为。' },
+        { type: 'formula', title: '杨氏方程 (Young Equation)', formula: '\\gamma_{sv} = \\gamma_{sl} + \\gamma_{lv} \\cdot \\cos\\theta', description: '描述理想平整、刚性、化学均一、非反应表面上平衡接触角的气-液-固三相界面关系', params: [
           { symbol: '\\theta', desc: '接触角 (Contact Angle)' },
-          { symbol: '\\gamma_{sv}', desc: '固-气表面张力 (固体表面能)' },
+          { symbol: '\\gamma_{sv}', desc: '固-气表面自由能' },
           { symbol: '\\gamma_{lv}', desc: '液-气表面张力 (液体表面张力)' },
           { symbol: '\\gamma_{sl}', desc: '固-液界面张力' }
         ]},
-        { type: 'table', title: '润湿判据', headers: ['接触角 θ', '润湿状态', '涂布结果'], rows: [
-          ['θ < 0°', '完全润湿', '理想铺展'],
-          ['θ < 90°', '润湿', '形成涂层'],
-          ['θ > 90°', '不润湿', '缩孔、断液'],
-          ['θ > 150°', '超疏水', '荷叶效应']
-        ]}
+        { type: 'table', title: '润湿判据', headers: ['接触角 θ', '润湿状态', '涂布提示'], rows: [
+          ['θ = 0°', '理想完全润湿极限', '仍需验证动态成膜稳定性'],
+          ['0° < θ < 90°', '具有润湿倾向', '结合涂布速度与流变验证'],
+          ['θ = 90°', '临界状态', '小扰动可能改变铺展行为'],
+          ['90° < θ ≤ 180°', '润湿倾向较差', '需排查界面与表面状态']
+        ]},
+        { type: 'tip', tipType: 'warning', content: '真实基材存在粗糙度、化学非均一和污染，应同时记录前进角、后退角及接触角滞后。动态涂布中的接触线行为不能只凭单次静态角判断。' }
       ]
     },
     'surf-energy': {
       sections: [
-        { type: 'text', content: '表面能(固体)与表面张力(液体)的匹配是涂布成败的关键。' },
+        { type: 'text', content: '液体表面张力与固体表面自由能的大小比较只能作为润湿初筛，不能单独推出铺展、缩孔或附着结论。' },
         { type: 'list', items: [
-          '匹配原则：液体表面张力 < 固体表面能 (最好低 10 mN/m 以上)',
-          '测试方法：达因笔 (Dyne Pen) 划痕测试 / 接触角测量仪',
-          '典型值：水(72)、PET(42)、处理后PET(>50)、Teflon(18)'
+          '界面关系：Young 方程还包含固-液界面张力 γsl，不能用两个总量的简单大小关系替代',
+          '分量匹配：接触角法通常需要选定探针液与计算模型，分解极性分量和色散分量后再比较',
+          '表面状态：粗糙度、污染、电晕时效和迁移析出都会改变实测接触角与润湿结果',
+          '工艺状态：静态测试需结合涂布速度、黏度和动态接触线稳定性进行验证'
         ]},
-        { type: 'tip', tipType: 'info', content: '如果液体张力高于基材能，液体会自动收缩成球，无法成膜（缩孔）。' }
+        { type: 'tip', tipType: 'info', content: '达因笔适合快速比较润湿张力等级；严格的表面自由能评估应记录测试液、温湿度、液滴时间、拟合模型和重复性。' }
       ]
     },
     'surf-hsp': {
       sections: [
-        { type: 'text', content: '汉森溶解度参数(HSP)用于预测溶剂对聚合物的溶解性及树脂间的相容性。' },
-        { type: 'formula', title: 'HSP距离公式', formula: 'Ra^2 = 4\\Delta_d^2 + \\Delta_p^2 + \\Delta_h^2', description: 'Ra < R0 (相互作用半径) 时判定为相容', params: [
-          { symbol: '\\Delta_d', desc: '色散力差值 (δd₁ - δd₂)' },
-          { symbol: '\\Delta_p', desc: '极性力差值 (δp₁ - δp₂)' },
-          { symbol: '\\Delta_h', desc: '氢键力差值 (δh₁ - δh₂)' }
+        { type: 'text', content: '汉森溶解度参数 (HSP) 用色散分量 δd、极性分量 δp 和氢键分量 δh 描述材料间相互作用，可用于筛选溶剂、树脂或添加剂的实验候选。' },
+        { type: 'formula', title: 'HSP 距离与相对能量差', formula: 'R_a^2 = 4(\\Delta\\delta_d)^2 + (\\Delta\\delta_p)^2 + (\\Delta\\delta_h)^2, RED = \\frac{R_a}{R_0}', description: 'R_0 是由好/坏溶剂实验拟合得到的作用球半径；RED < 1 表示候选点落在作用球内', params: [
+          { symbol: '\\Delta\\delta_d', desc: '色散分量差值，常用单位 MPa^0.5' },
+          { symbol: '\\Delta\\delta_p', desc: '极性分量差值，常用单位 MPa^0.5' },
+          { symbol: '\\Delta\\delta_h', desc: '氢键分量差值，常用单位 MPa^0.5' },
+          { symbol: 'R_a, R_0', desc: 'HSP 距离与作用球半径，常用单位 MPa^0.5' },
+          { symbol: 'RED', desc: '相对能量差，RED 无量纲' }
         ]},
-        { type: 'tip', tipType: 'info', content: '传统的“相似相溶”原理的量化版。Ra < R0 (溶解半径) 时判定为可溶。' }
+        { type: 'tip', tipType: 'warning', content: 'HSP 只给出溶解或相容候选，不保证实际可溶，也不保证固化后相容。温度、浓度、聚合物分子量、结晶、固化反应和混合动力学都可能使结果偏离作用球预测，必须通过配液、稳定性和最终性能实验确认。' }
       ]
     }
   }
