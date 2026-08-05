@@ -92,6 +92,23 @@ actions.
 - Verify repeated handbook content has readable hierarchy and does not wrap
   formula symbols incorrectly.
 
+## Calculator Result Display Contract
+
+Cost pages must keep a valid numeric zero distinct from an uncalculated or
+failed result. The calculation layer publishes `0.00` for a valid zero-cost
+component and `'-'` for an unavailable result; WXML must check for
+`undefined`/`null` rather than treating `0` as missing. Derived fields should
+start at `'-'` so the first render cannot imply a completed calculation.
+
+```text
+valid zero  -> "0.00" -> render 0.00
+failure     -> "-"    -> render -
+undefined   -> "-"    -> render -
+```
+
+Regression coverage must assert both the published zero value and the absence
+of truthy/falsy display checks such as `value != 0` for calculator results.
+
 ## Review Checklist
 
 - Did all four files in an affected bundle remain consistent?
