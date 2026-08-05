@@ -885,9 +885,12 @@ test('研发基础子数据入口应提供 reviewed 工厂并合并到材料模�
 
   expect(Array.isArray(rdFundamentalsData.categories)).toBeTruthy()
   expect(typeof rdFundamentalsData.details).toBe('object')
-  expect(rdFundamentalsData.categories.length).toBe(0)
+  expect(rdFundamentalsData.categories.length).toBe(2)
   expect(Object.keys(rdFundamentalsData.details).length).toBe(0)
-  expect(materials.categories.length).toBe(7)
+  expect(materials.categories.length).toBe(9)
+  expect(materials.categories.reduce((count, category) => (
+    count + category.items.length
+  ), 0)).toBe(29)
   expect(Object.keys(materials.details).length).toBe(21)
   expect(article.reviewStatus).toBe('reviewed')
   expect(article.revision).toBe(1)
@@ -905,6 +908,153 @@ test('研发基础子数据入口应提供 reviewed 工厂并合并到材料模�
   expect(materialsSource.includes("require('./rd-fundamentals')")).toBeTruthy()
   expect(materialsSource.includes('rdFundamentalsData.categories')).toBeTruthy()
   expect(materialsSource.includes('rdFundamentalsData.details')).toBeTruthy()
+})
+
+test('高分子结构与黏弹性应提供 8 个稳定 reviewed 条目', () => {
+  const expectedCategories = [
+    {
+      id: 'polymer-structure',
+      itemIds: [
+        'polymer-molecular-weight',
+        'polymer-tg-transitions',
+        'polymer-architecture-network',
+        'polymer-compatibility-phase'
+      ]
+    },
+    {
+      id: 'polymer-viscoelasticity',
+      itemIds: [
+        'viscoelastic-modulus',
+        'viscoelastic-creep-relaxation',
+        'viscoelastic-dma',
+        'viscoelastic-tts-psa-window'
+      ]
+    }
+  ]
+
+  expect(rdFundamentalsData.categories.map(category => category.id).join(',')).toBe(
+    expectedCategories.map(category => category.id).join(',')
+  )
+  expectedCategories.forEach(expectedCategory => {
+    const category = rdFundamentalsData.categories.find(item => item.id === expectedCategory.id)
+    expect(category.items.map(item => item.id).join(',')).toBe(expectedCategory.itemIds.join(','))
+  })
+
+  const report = validateHandbook()
+  expect(report.valid).toBeTruthy()
+  expect(report.errors.length).toBe(0)
+
+  const articleIds = expectedCategories.reduce((ids, category) => ids.concat(category.itemIds), [])
+  articleIds.forEach(itemId => {
+    const article = getArticle('materials', itemId)
+    const raw = article.rawSummary
+    const scopeFields = ['substrates', 'adhesiveSystems', 'processes', 'testMethods', 'conditions']
+
+    expect(article.reviewStatus).toBe('reviewed')
+    expect(Boolean(article.reviewedAt)).toBeTruthy()
+    expect(Array.isArray(raw.aliases) && raw.aliases.length > 0).toBeTruthy()
+    expect(Array.isArray(raw.keywords) && raw.keywords.length > 0).toBeTruthy()
+    expect(article.sources.length).toBe(3)
+    expect(scopeFields.some(field => article.applicability[field].length > 0)).toBeTruthy()
+    expect(article.applicability.limitations.length > 0).toBeTruthy()
+    expect(article.relatedArticles.length > 0).toBeTruthy()
+    expect(article.sections.length > 0).toBeTruthy()
+    expect(validateArticle(article).valid).toBeTruthy()
+  })
+})
+
+test('研发基础关键词应可搜索到对应文章', () => {
+  ;['Mn', 'Mw', 'Mz', 'Đ'].forEach(keyword => {
+    expect(searchHandbook(keyword).some(result => (
+      result.category === 'materials' && result.id === 'polymer-molecular-weight'
+    ))).toBeTruthy()
+  })
+
+  const searchCases = [
+    ['SEC/GPC', 'polymer-molecular-weight'],
+    ['Fox 方程', 'polymer-tg-transitions'],
+    ['有效交联密度', 'polymer-architecture-network'],
+    ['Flory-Huggins', 'polymer-compatibility-phase'],
+    ['Young 模量', 'viscoelastic-modulus'],
+    ['蠕变柔量', 'viscoelastic-creep-relaxation'],
+    ['DMA', 'viscoelastic-dma'],
+    ['Dahlquist', 'viscoelastic-tts-psa-window']
+  ]
+  searchCases.forEach(([keyword, itemId]) => {
+    expect(searchHandbook(keyword).some(result => (
+      result.category === 'materials' && result.id === itemId
+    ))).toBeTruthy()
+  })
+})
+
+test('高分子结构文章应保留测量边界与条件性模型', () => {
+  const molecularWeight = JSON.stringify(getArticle('materials', 'polymer-molecular-weight').sections)
+  const transitions = JSON.stringify(getArticle('materials', 'polymer-tg-transitions').sections)
+  const networkArticle = getArticle('materials', 'polymer-architecture-network')
+  const network = JSON.stringify(networkArticle.sections)
+  const networkFormulas = networkArticle.sections
+    .filter(section => section.type === 'formula')
+    .map(section => section.formula)
+  const compatibilityArticle = getArticle('materials', 'polymer-compatibility-phase')
+  const compatibility = JSON.stringify(compatibilityArticle.sections)
+  const compatibilityFormulas = compatibilityArticle.sections
+    .filter(section => section.type === 'formula')
+  const hspFormula = compatibilityFormulas.find(section => section.title.includes('HSP'))
+  const floryHugginsFormula = compatibilityFormulas.find(section => section.title.includes('Flory-Huggins'))
+
+  ;['相对标定', '样品溶解', '色谱柱', '溶剂', '检测器', '支化', '单一均值'].forEach(boundary => {
+    expect(molecularWeight.includes(boundary)).toBeTruthy()
+  })
+  ;['DSC', 'midpoint', 'onset', 'E″', 'G″', 'tanδ', '不可直接', '质量分数', '绝对温度', '自由体积'].forEach(boundary => {
+    expect(transitions.includes(boundary)).toBeTruthy()
+  })
+  ;['凝胶分率不等于有效交联密度', '溶胀'].forEach(boundary => {
+    expect(network.includes(boundary)).toBeTruthy()
+  })
+  ;['\\frac{G}{RT}', 'E \\approx 3G', '\\frac{E}{3RT}'].forEach(formulaPart => {
+    expect(networkFormulas.some(formula => formula.includes(formulaPart))).toBeTruthy()
+  })
+  ;['Ra', 'RED', '温度', '分子量', '浓度', '特定作用', '固化反应', '初筛'].forEach(boundary => {
+    expect(compatibility.includes(boundary)).toBeTruthy()
+  })
+  expect(hspFormula.description.includes('MPa^0.5')).toBeTruthy()
+  expect(hspFormula.description.includes('RED = Ra/R0 无量纲')).toBeTruthy()
+  expect(floryHugginsFormula.formula.includes('\\Delta g_{mix}')).toBeTruthy()
+  expect(floryHugginsFormula.formula.includes('\\Delta G_{mix}')).toBeFalsy()
+  ;['参考格点', '体积分数', 'φ1 + φ2 = 1', 'Ni', 'χ', '无量纲'].forEach(definition => {
+    expect(floryHugginsFormula.description.includes(definition)).toBeTruthy()
+  })
+  const allRdFormulas = rdFundamentalsData.categories
+    .reduce((articles, category) => articles.concat(category.items), [])
+    .reduce((formulas, article) => formulas.concat(
+      article.sections.filter(section => section.type === 'formula').map(section => section.formula)
+    ), [])
+  ;['\\quad', '\\chi', '\\varepsilon'].forEach(unsupportedCommand => {
+    expect(allRdFormulas.some(formula => formula.includes(unsupportedCommand))).toBeFalsy()
+  })
+})
+
+test('黏弹性文章应绑定模式、时间尺度和筛选窗口边界', () => {
+  const modulus = JSON.stringify(getArticle('materials', 'viscoelastic-modulus').sections)
+  const creep = JSON.stringify(getArticle('materials', 'viscoelastic-creep-relaxation').sections)
+  const dma = JSON.stringify(getArticle('materials', 'viscoelastic-dma').sections)
+  const tts = JSON.stringify(getArticle('materials', 'viscoelastic-tts-psa-window').sections)
+
+  ;['E/E′/E″', 'G/G′/G″', '拉伸', '弯曲', '剪切', 'Pa', '温度', '频率', '应变', '近似不可压缩'].forEach(boundary => {
+    expect(modulus.includes(boundary)).toBeTruthy()
+  })
+  ;['蠕变', '应力松弛', '柔量', '松弛模量', '加载历史', '线性黏弹', '初粘', '持粘'].forEach(boundary => {
+    expect(creep.includes(boundary)).toBeTruthy()
+  })
+  ;['LVR', '应变扫描', '频率扫描', '温度扫描', 'Tg', '夹具', '厚度', '预载', '热历史', '示例起点', '不在本条内作统一 SOP'].forEach(boundary => {
+    expect(dma.includes(boundary)).toBeTruthy()
+  })
+  ;['a_T', 'WLF', 'Arrhenius', '热流变简单', 'Dahlquist', 'Chang', '初筛', '温度', '频率', '应变', '模量模式', '不是剥离/持粘合格线'].forEach(boundary => {
+    expect(tts.includes(boundary)).toBeTruthy()
+  })
+  ;['\\log_{10} a_T', 'C_1', 'C_2', 'E_a', '2.303R', '\\frac{1}{T}', '\\frac{1}{T_r}'].forEach(formulaPart => {
+    expect(tts.includes(formulaPart)).toBeTruthy()
+  })
 })
 
 test('剪切 DMA 公式应使用剪切应力应变并区分模量模式', () => {
@@ -1041,7 +1191,7 @@ test('现有词条深链和旧测试分类锚点应解析到注册表分类', ()
 test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
   const originalWx = global.wx
   let cache = {
-    version: 'v1.0.0',
+    version: 'v2.0.0',
     expireAt: Date.now() + 60 * 1000,
     data: { materials: { stale: true } }
   }
@@ -1064,8 +1214,11 @@ test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
 
   expect(writes).toBe(1)
   expect(cache.version).toBe(offlineStorage.CACHE_VERSION)
+  expect(cache.version).toBe('v2.1.0')
   expect(result.stale).toBe(undefined)
   expect(Array.isArray(result.categories)).toBeTruthy()
+  expect(result.categories.some(category => category.id === 'polymer-structure')).toBeTruthy()
+  expect(result.categories.some(category => category.id === 'polymer-viscoelasticity')).toBeTruthy()
 })
 
 function loadHandbookPageConfig() {
