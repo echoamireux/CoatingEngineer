@@ -72,7 +72,7 @@
 
                <view class="sh-right">
                   <view class="fold-summary" wx:if="{{stage.folded}}" bindtap="toggleStageFold" data-index="{{sIdx}}">
-                     <text class="fs-cost">¥ {{stage.accumCost || '-'}}</text>
+                     <text class="fs-cost">¥ {{stage.accumCost !== undefined && stage.accumCost !== null ? stage.accumCost : '-'}}</text>
                      <view class="fs-yield">良率 {{stage.yield || '-'}}%</view>
                   </view>
 
@@ -102,7 +102,7 @@
                         <text class="ss-title">📦 材料成本计算</text>
                      </view>
                      <view class="ss-head-right">
-                        <text class="ss-mini-cost" wx:if="{{stage.matFolded}}">¥ {{stage.stageMatCost || 0}}</text>
+                        <text class="ss-mini-cost" wx:if="{{stage.matFolded}}">¥ {{stage.stageMatCost !== undefined && stage.stageMatCost !== null ? stage.stageMatCost : '-'}}</text>
                         <view class="fold-icon small"><ui-icon name="{{stage.matFolded ? 'arrow-down' : 'arrow-up'}}" size="32" color="var(--text-sub)" /></view>
                      </view>
                   </view>
@@ -255,7 +255,7 @@
                         <text class="ss-title">⚙️ 工艺成本计算</text>
                      </view>
                      <view class="ss-head-right">
-                        <text class="ss-mini-cost" wx:if="{{stage.procFolded}}">¥ {{stage.stageProcCost || 0}}</text>
+                        <text class="ss-mini-cost" wx:if="{{stage.procFolded}}">¥ {{stage.stageProcCost !== undefined && stage.stageProcCost !== null ? stage.stageProcCost : '-'}}</text>
                         <view class="fold-icon small"><ui-icon name="{{stage.procFolded ? 'arrow-down' : 'arrow-up'}}" size="32" color="var(--text-sub)" /></view>
                      </view>
                   </view>
@@ -322,7 +322,7 @@
                                  style="font-size:20rpx; color:#9ca3af; margin-left:10rpx; white-space:nowrap;">(纯加工)</text>
                            </view>
                            <view class="rc-right">
-                              <text class="rc-val">¥ {{ (stage.stageProcCost && stage.stageProcCost!=0) ?
+                              <text class="rc-val">¥ {{ (stage.stageProcCost !== undefined && stage.stageProcCost !== null) ?
                                  stage.stageProcCost : '-' }}<text class="unit">/m²</text></text>
                               <view class="rc-refresh"><ui-icon name="refresh" size="32" color="var(--text-sub)" /></view>
                            </view>
@@ -339,7 +339,7 @@
                            style="font-size:20rpx; color:#9ca3af; margin-left:10rpx; font-weight:normal;">(不含良率)</text>
                      </view>
                      <view class="rc-right">
-                        <text class="rc-val">¥ {{ (stage.stageTotalCost && stage.stageTotalCost!=0) ?
+                        <text class="rc-val">¥ {{ (stage.stageTotalCost !== undefined && stage.stageTotalCost !== null) ?
                            stage.stageTotalCost : '-' }}<text class="unit">/m²</text></text>
                         <view class="rc-refresh"><ui-icon name="refresh" size="32" color="var(--text-sub)" /></view>
                      </view>
@@ -351,7 +351,7 @@
                            style="font-size:20rpx; color:#10b981; margin-left:10rpx; font-weight:normal;">(含良率)</text>
                      </view>
                      <view class="rc-right">
-                        <text class="rc-val" style="color:#10b981">¥ {{ (stage.accumCost && stage.accumCost!=0) ?
+                        <text class="rc-val" style="color:#10b981">¥ {{ (stage.accumCost !== undefined && stage.accumCost !== null) ?
                            stage.accumCost : '-' }}<text class="unit">/m²</text></text>
                         <view class="rc-refresh"><ui-icon name="refresh" size="32" color="var(--text-sub)" /></view>
                      </view>

@@ -20,7 +20,20 @@ const {
   calculateCircularPipe,
   calculateSlot
 } = require('../utils/fluid-calc')
-const { calcGlueCost, calcFilmCost, calcProcessCost, applyYield, getTaxFactor } = require('../utils/cost-calc')
+const {
+  ERROR_CODES: COST_ERROR_CODES,
+  calculateGlueCost,
+  calculateFilmCost,
+  calculateProcessCost,
+  calculateYield,
+  calculateTaxFactor,
+  calculateCostPlan,
+  calcGlueCost,
+  calcFilmCost,
+  calcProcessCost,
+  applyYield,
+  getTaxFactor
+} = require('../utils/cost-calc')
 const { isEmpty, validateRequired, validatePercentage, validatePositive } = require('../utils/validator')
 const {
   handbookModules,
@@ -503,9 +516,11 @@ test('calcGlueCost 正常计算', () => {
   expect(cost).toBeCloseTo(0.2)
 })
 
-test('calcGlueCost 固含为0返回0', () => {
-  const cost = calcGlueCost({ price: 20, solid: 0, gsm: 5, eff: 100 })
-  expect(cost).toBe(0)
+test('胶层固含为0应返回结构化范围错误而不是合法零成本', () => {
+  const result = calculateGlueCost({ price: 20, solid: 0, gsm: 5, eff: 100 })
+  expect(result.ok).toBeFalsy()
+  expect(result.errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+  expect(Number.isNaN(calcGlueCost({ price: 20, solid: 0, gsm: 5, eff: 100 }))).toBeTruthy()
 })
 
 test('calcFilmCost 正常计算', () => {
@@ -540,9 +555,10 @@ test('applyYield 正常折算', () => {
   expect(result).toBeCloseTo(125)
 })
 
-test('applyYield 无效良率返回原值', () => {
-  expect(applyYield(100, 0)).toBe(100)
-  expect(applyYield(100, 101)).toBe(100)
+test('良率为0或超过100应阻止成本折算', () => {
+  expect(calculateYield(100, 0).errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+  expect(calculateYield(100, 101).errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+  expect(Number.isNaN(applyYield(100, 0))).toBeTruthy()
 })
 
 test('getTaxFactor 不含税模式', () => {
@@ -552,6 +568,74 @@ test('getTaxFactor 不含税模式', () => {
 test('getTaxFactor 含税模式', () => {
   // 1 / (1 + 13/100) = 0.8849557522...
   expect(getTaxFactor('inc', '13')).toBeCloseTo(0.88, 1)
+})
+
+test('0% 税率必须保持为0而不是回退13%', () => {
+  const result = calculateTaxFactor('inc', '0')
+  expect(result.ok).toBeTruthy()
+  expect(result.value).toBe(1)
+  expect(getTaxFactor('inc', '0')).toBe(1)
+})
+
+test('非法税率应返回可识别错误', () => {
+  expect(calculateTaxFactor('inc', '').errorCode).toBe(COST_ERROR_CODES.MISSING_INPUT)
+  expect(calculateTaxFactor('inc', '-1').errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+  expect(calculateTaxFactor('inc', '101').errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+  expect(calculateTaxFactor('other', '13').errorCode).toBe(COST_ERROR_CODES.INVALID_INPUT)
+})
+
+test('膜材有效宽度不得大于原始宽度', () => {
+  const result = calculateFilmCost({ price: 10, widthRaw: 900, widthValid: 1000 })
+  expect(result.ok).toBeFalsy()
+  expect(result.errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+  expect(result.field).toBe('widthValid')
+})
+
+test('工艺成本允许零费率和零损耗但拒绝零速度', () => {
+  const valid = calculateProcessCost({ machRate: 0, laborRate: 0, speed: 10, orderLen: 1000, wasteLen: 0, refWidth: 1000 })
+  expect(valid.ok).toBeTruthy()
+  expect(valid.value).toBe(0)
+  const invalid = calculateProcessCost({ machRate: 0, laborRate: 0, speed: 0, orderLen: 1000, wasteLen: 0, refWidth: 1000 })
+  expect(invalid.errorCode).toBe(COST_ERROR_CODES.OUT_OF_RANGE)
+})
+
+test('完整成本计划应复用阶段公式并传播良率', () => {
+  const result = calculateCostPlan({
+    taxMode: 'inc',
+    vatRate: 0,
+    stages: [{
+      yield: 90,
+      materials: [{ type: 'film', price: 10, widthRaw: 1000, widthValid: 900 }],
+      process: { machRate: 1000, laborRate: 500, speed: 10, orderLen: 1000, wasteLen: 0 }
+    }, {
+      yield: 80,
+      materials: [{ type: 'glue', price: 20, solid: 50, gsm: 5, eff: 100 }],
+      process: { machRate: 0, laborRate: 0, speed: 10, orderLen: 1000, wasteLen: 0 }
+    }]
+  })
+  expect(result.ok).toBeTruthy()
+  expect(result.tax.value).toBe(1)
+  expect(result.stages.length).toBe(2)
+  expect(result.stages[0].stageResult.ok).toBeTruthy()
+  expect(result.stages[1].stageResult.ok).toBeTruthy()
+  expect(result.finalYield).toBeCloseTo(72, 10)
+  expect(result.value).toBeCloseTo(19.54, 2)
+})
+
+test('完整成本计划任一阶段非法时不得发布最终结果', () => {
+  const result = calculateCostPlan({
+    taxMode: 'ex',
+    vatRate: 13,
+    stages: [{
+      yield: 90,
+      materials: [{ type: 'film', price: 10, widthRaw: 900, widthValid: 1000 }],
+      process: { machRate: 1000, laborRate: 500, speed: 10, orderLen: 1000, wasteLen: 0 }
+    }]
+  })
+  expect(result.ok).toBeFalsy()
+  expect(result.value).toBe(null)
+  expect(result.finalYield).toBe(null)
+  expect(result.errors[0].result.field).toBe('widthValid')
 })
 
 // ============================================================
@@ -732,6 +816,25 @@ function loadCostPageConfig() {
   return pageConfig
 }
 
+function setCostPagePath(data, pathValue, value) {
+  const parts = pathValue.replace(/\[(\d+)\]/g, '.$1').split('.')
+  let target = data
+  for (let index = 0; index < parts.length - 1; index++) {
+    target = target[parts[index]]
+  }
+  target[parts[parts.length - 1]] = value
+}
+
+function createCostPage(pageConfig, data) {
+  const page = Object.assign({}, pageConfig)
+  page.data = Object.assign({}, JSON.parse(JSON.stringify(pageConfig.data)), data || {})
+  page.setData = function (patch, callback) {
+    Object.keys(patch).forEach(key => setCostPagePath(this.data, key, patch[key]))
+    if (callback) callback()
+  }
+  return page
+}
+
 test('成本页输入工序名称应写入 name 而不是良率', () => {
   const pageConfig = loadCostPageConfig()
   const page = {
@@ -776,6 +879,31 @@ test('成本页良率超出范围时应保留上一个合法值', () => {
   expect(toastTitles[0]).toBe('良率需在0-100%之间')
 })
 
+test('成本页百分比输入含非法尾随字符时应保留上一个合法值', () => {
+  const pageConfig = loadCostPageConfig()
+  const toastTitles = []
+  const originalWx = global.wx
+  global.wx = { showToast(options) { toastTitles.push(options.title) } }
+
+  const page = {
+    data: { stages: [{ name: '涂布', yield: '95' }], errors: {} },
+    clearError() {},
+    setData(patch) {
+      if (patch.stages) this.data.stages = patch.stages
+    }
+  }
+
+  const result = pageConfig.onInput.call(page, {
+    currentTarget: { dataset: { type: 'stage_yield', stage: 0, field: 'yield' } },
+    detail: { value: '95abc' }
+  })
+
+  global.wx = originalWx
+  expect(page.data.stages[0].yield).toBe('95')
+  expect(result).toBe('95')
+  expect(toastTitles[0]).toBe('良率需在0-100%之间')
+})
+
 test('成本页胶层利用率超出范围时应保留上一个合法值', () => {
   const pageConfig = loadCostPageConfig()
   const toastTitles = []
@@ -806,6 +934,151 @@ test('成本页胶层利用率超出范围时应保留上一个合法值', () =>
   expect(page.data.stages[0].materials[0].eff).toBe('90')
   expect(result).toBe('90')
   expect(toastTitles[0]).toBe('利用率需在0-100%之间')
+})
+
+test('成本页完整计划失败时应清空旧结果且不显示成功提示', () => {
+  const pageConfig = loadCostPageConfig()
+  const page = createCostPage(pageConfig, {
+    taxMode: 'ex',
+    vatRate: '13',
+    res_final_cost: '999.00',
+    final_yield: '95.00',
+    calculationSuccess: true,
+    stages: [{
+      yield: '95',
+      materials: [{ type: 'film', price: '10', widthRaw: '900', widthValid: '1000', cost: '8.00' }],
+      process: { machRate: '1000', laborRate: '500', speed: '10', orderLen: '1000', wasteLen: '0' },
+      stageMatCost: '8.00', stageProcCost: '2.50', stageTotalCost: '10.50', accumCost: '11.05'
+    }]
+  })
+  const toasts = []
+  const originalWx = global.wx
+  global.wx = { showToast(options) { toasts.push(options) } }
+  try {
+    page.calculateAll()
+  } finally {
+    global.wx = originalWx
+  }
+  expect(page.data.res_final_cost).toBe('-')
+  expect(page.data.final_yield).toBe('-')
+  expect(page.data.calculationSuccess).toBeFalsy()
+  expect(page.data.stages[0].materials[0].cost).toBe('-')
+  expect(page.data.errors.s0_m0_widthValid).toBe('range')
+  expect(toasts.length).toBe(1)
+  expect(toasts[0].icon).toBe('none')
+})
+
+test('成本页输入变化应使已计算最终结果失效', () => {
+  const pageConfig = loadCostPageConfig()
+  const page = createCostPage(pageConfig, {
+    vatRate: '13',
+    res_final_cost: '12.34',
+    final_yield: '90.00',
+    calculationSuccess: true,
+    stages: []
+  })
+  page.onInput({
+    currentTarget: { dataset: { type: 'global', field: 'vatRate' } },
+    detail: { value: '0' }
+  })
+  expect(page.data.vatRate).toBe('0')
+  expect(page.data.res_final_cost).toBe('-')
+  expect(page.data.final_yield).toBe('-')
+  expect(page.data.calculationSuccess).toBeFalsy()
+})
+
+test('成本页旧历史应保留数值0税率并按新规则重算', () => {
+  const pageConfig = loadCostPageConfig()
+  const page = createCostPage(pageConfig)
+  const originalWx = global.wx
+  global.wx = { showToast() {} }
+  try {
+    page._restoreCostData({
+      taxMode: 'inc',
+      vatRate: 0,
+      res_final_cost: '999.00',
+      stages: [{
+        yield: '100',
+        materials: [{ type: 'film', price: '10', widthRaw: '1000', widthValid: '1000' }],
+        process: { machRate: '0', laborRate: '0', speed: '10', orderLen: '1000', wasteLen: '0' }
+      }]
+    })
+  } finally {
+    global.wx = originalWx
+  }
+  expect(page.data.vatRate).toBe(0)
+  expect(page.data.res_final_cost).toBe('10.00')
+  expect(page.data.calculationSuccess).toBeTruthy()
+})
+
+test('成本页新历史应记录计算契约版本和成功状态', () => {
+  const pageConfig = loadCostPageConfig()
+  const page = createCostPage(pageConfig, {
+    taxMode: 'inc',
+    vatRate: '0',
+    res_final_cost: '10.00',
+    final_yield: '100.00',
+    calculationSuccess: true,
+    stages: [{ name: '涂布', yield: '100', materials: [], process: {} }]
+  })
+  const storage = {}
+  const originalWx = global.wx
+  global.wx = {
+    getStorageSync(key) { return storage[key] },
+    setStorageSync(key, value) { storage[key] = value },
+    showToast() {}
+  }
+  try {
+    page.saveCostHistory()
+  } finally {
+    global.wx = originalWx
+  }
+  const rawData = storage.app_history[0].rawData
+  expect(rawData.vatRate).toBe('0')
+  expect(rawData.calculationVersion).toBe(2)
+  expect(rawData.calculationSuccess).toBeTruthy()
+})
+
+test('成本页应发布并显示合法的零成本结果', () => {
+  const pageConfig = loadCostPageConfig()
+  const page = createCostPage(pageConfig, {
+    taxMode: 'ex',
+    vatRate: '13',
+    stages: [{
+      yield: '100',
+      materials: [{ type: 'film', price: '0', widthRaw: '1000', widthValid: '1000' }],
+      process: { machRate: '0', laborRate: '0', speed: '10', orderLen: '1000', wasteLen: '0' }
+    }]
+  })
+  const originalWx = global.wx
+  global.wx = { showToast() {} }
+  try {
+    page.calculateAll()
+  } finally {
+    global.wx = originalWx
+  }
+  expect(page.data.res_final_cost).toBe('0.00')
+  expect(page.data.stages[0].stageProcCost).toBe('0.00')
+  expect(page.data.stages[0].stageTotalCost).toBe('0.00')
+  expect(page.data.stages[0].accumCost).toBe('0.00')
+  expect(page.data.calculationSuccess).toBeTruthy()
+
+  const source = fs.readFileSync(path.join(__dirname, '../pages/cost/index.wxml'), 'utf8')
+  expect(source.includes('stage.stageProcCost!=0')).toBeFalsy()
+  expect(source.includes('stage.stageTotalCost!=0')).toBeFalsy()
+  expect(source.includes('stage.accumCost!=0')).toBeFalsy()
+  expect(source.includes('stage.accumCost !== undefined && stage.accumCost !== null ? stage.accumCost : \'-\'')).toBeTruthy()
+  expect(source.includes('stage.stageMatCost !== undefined && stage.stageMatCost !== null ? stage.stageMatCost : \'-\'')).toBeTruthy()
+  expect(source.includes('stage.stageProcCost !== undefined && stage.stageProcCost !== null ? stage.stageProcCost : \'-\'')).toBeTruthy()
+})
+
+test('成本页分项材料小计遇到未完成材料时应保持不可用', () => {
+  const pageConfig = loadCostPageConfig()
+  const page = createCostPage(pageConfig, {
+    stages: [{ materials: [{ cost: '1.00' }, { cost: '-' }] }]
+  })
+  page._updateStageMatSum(0)
+  expect(page.data.stages[0].stageMatCost).toBe('-')
 })
 
 // ============================================================

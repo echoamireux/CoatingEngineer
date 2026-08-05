@@ -1,15 +1,18 @@
-const app = getApp()
-const { initTheme, round, formatTime, debounce } = require('../../utils/common')
-const { calcGlueCost, calcFilmCost, calcProcessCost, getTaxFactor } = require('../../utils/cost-calc')
-const { validateRequired, validatePercentage: vPercent, hasRangeError } = require('../../utils/validator')
+const { initTheme, debounce } = require('../../utils/common')
+const {
+  ERROR_CODES: COST_ERROR_CODES,
+  calculateMaterialCost,
+  calculateTaxFactor,
+  calculateStageCost,
+  calculateCostPlan
+} = require('../../utils/cost-calc')
+const { validateRequired, validatePercentage: vPercent } = require('../../utils/validator')
 const { saveHistory, getHistory, deleteHistory } = require('../../utils/history')
 
-// 引入 Behaviors
-const costCalcBehavior = require('../../behaviors/cost-calc-behavior')
 const formBehavior = require('../../behaviors/form-behavior')
 
 Page({
-  behaviors: [costCalcBehavior, formBehavior],
+  behaviors: [formBehavior],
 
   data: {
     theme: 'dark',
@@ -45,6 +48,8 @@ Page({
     stages: [],
     final_yield: '-',
     res_final_cost: '-',
+    calculationVersion: 2,
+    calculationSuccess: false,
 
     showMachModal: false,
     machCalcTargetIdx: -1,
@@ -111,10 +116,12 @@ Page({
       this.loadLocalHistory();
       wx.showToast({ title: '已删除', icon: 'success' });
     } else if (type === 'stage') {
+      this._invalidateFinalResult();
       const list = this.data.stages;
       list.splice(target.stageIdx, 1);
       this.setData({ stages: list });
     } else if (type === 'material') {
+      this._invalidateFinalResult();
       const { stageIdx, matIdx } = target;
       const list = this.data.stages;
       list[stageIdx].materials.splice(matIdx, 1);
@@ -137,14 +144,8 @@ Page({
     const item = this.data.localHistory[index];
 
     if (item && item.rawData) {
-      this.setData({
-        taxMode: item.rawData.taxMode || 'ex',
-        vatRate: item.rawData.vatRate || '13',
-        stages: item.rawData.stages || [],
-        final_yield: item.rawData.final_yield || '-',
-        res_final_cost: item.rawData.res_final_cost || '-',
-        showHistoryModal: false
-      });
+      this._restoreCostData(item.rawData);
+      this.setData({ showHistoryModal: false });
       wx.showToast({ title: '已回填', icon: 'success' });
     }
   },
@@ -159,17 +160,30 @@ Page({
       wx.removeStorageSync('history_restore_module');
       wx.removeStorageSync('history_restore_type');
 
-      // 回填数据
-      this.setData({
-        taxMode: restoreData.taxMode || 'ex',
-        vatRate: restoreData.vatRate || '13',
-        stages: restoreData.stages || [],
-        final_yield: restoreData.final_yield || '-',
-        res_final_cost: restoreData.res_final_cost || '-'
-      });
+      // 回填输入后始终按当前公式重算，避免旧缓存结果绕过新边界校验。
+      this._restoreCostData(restoreData);
 
       wx.showToast({ title: '已回填历史数据', icon: 'success' });
     }
+  },
+
+  _restoreCostData(rawData) {
+    const raw = rawData && typeof rawData === 'object' ? rawData : {};
+    const taxMode = raw.taxMode === 'inc' ? 'inc' : 'ex';
+    const vatRate = raw.vatRate === undefined || raw.vatRate === null || raw.vatRate === ''
+      ? '13'
+      : raw.vatRate;
+    this.setData({
+      taxMode,
+      vatRate,
+      stages: Array.isArray(raw.stages) ? raw.stages : [],
+      final_yield: '-',
+      res_final_cost: '-',
+      calculationVersion: 2,
+      calculationSuccess: false
+    });
+    // 历史只回填输入；静默重算确保旧结果也通过当前边界校验。
+    this.calculateAll(true);
   },
 
   // 使用 validator.js 的函数
@@ -179,6 +193,179 @@ Page({
 
   validatePercentage(val, key, errObj) {
     return vPercent(val, key, errObj);
+  },
+
+  _mapCostErrors(result, prefix) {
+    if (!result || result.ok) return {}
+    const errors = {}
+    const field = result.field
+    if (field) {
+      const fieldKey = field === 'vatRate' || field === 'taxMode' ? field : `${prefix}_${field}`
+      errors[fieldKey] = result.errorCode === COST_ERROR_CODES.OUT_OF_RANGE ? 'range' : true
+    }
+    if (Array.isArray(result.errors)) {
+      result.errors.forEach(error => {
+        const errorPrefix = error.source === 'process'
+          ? `${prefix.replace(/_m\d+$/, '')}_proc`
+          : prefix
+        this._mergeCostErrorMap(errors, error.result, errorPrefix)
+      })
+    }
+    return errors
+  },
+
+  _mergeCostErrorMap(target, result, prefix) {
+    if (!result || result.ok || !result.field) return
+    const fieldKey = result.field === 'vatRate' || result.field === 'taxMode'
+      ? result.field
+      : result.field === 'yield' && /_yield$/.test(prefix)
+        ? prefix
+      : `${prefix}_${result.field}`
+    target[fieldKey] = result.errorCode === COST_ERROR_CODES.OUT_OF_RANGE ? 'range' : true
+  },
+
+  _costErrorMessage(result) {
+    if (!result) return '参数无效'
+    if (result.errorCode === COST_ERROR_CODES.MISSING_INPUT) return '红色项必填'
+    if (result.errorCode === COST_ERROR_CODES.OUT_OF_RANGE) return '参数超出允许范围'
+    if (result.errorCode === COST_ERROR_CODES.NUMERIC_ERROR) return '计算结果非有限，请检查输入'
+    return '输入参数无效'
+  },
+
+  _invalidateFinalResult() {
+    if (this.data.res_final_cost === '-' && this.data.final_yield === '-' && this.data.calculationSuccess === false) return
+    this.setData({
+      res_final_cost: '-',
+      final_yield: '-',
+      calculationVersion: 2,
+      calculationSuccess: false
+    })
+  },
+
+  _costErrorsFromStageResult(result, stageIndex) {
+    const errors = {}
+    const stage = Number(stageIndex)
+    if (!result) return errors
+    if (!result.ok && result.field) {
+      this._mergeCostErrorMap(errors, result, `s${stage}`)
+    }
+    if (Array.isArray(result.materialResults)) {
+      result.materialResults.forEach(item => {
+        this._mergeCostErrorMap(errors, item.result, `s${stage}_m${item.materialIndex}`)
+      })
+    }
+    if (result.processResult) {
+      this._mergeCostErrorMap(errors, result.processResult, `s${stage}_proc`)
+    }
+    if (Array.isArray(result.errors)) {
+      result.errors.forEach(error => {
+        const prefix = error.source === 'process'
+          ? `s${stage}_proc`
+          : error.source === 'yield'
+            ? `s${stage}_yield`
+            : `s${stage}_m${error.materialIndex === undefined ? 0 : error.materialIndex}`
+        this._mergeCostErrorMap(errors, error.result, prefix)
+      })
+    }
+    return errors
+  },
+
+  _publishStageResult(result, stageIndex, accumulatedCost, errors) {
+    const stage = Number(stageIndex)
+    if (!Number.isInteger(stage) || stage < 0) return
+    this._invalidateFinalResult()
+
+    const patch = {
+      errors: errors || this._costErrorsFromStageResult(result, stage),
+      [`stages[${stage}].accumCost`]: Number.isFinite(accumulatedCost) ? accumulatedCost.toFixed(2) : '-'
+    }
+    const stageResult = result && result.ok ? result : null
+    const materialResults = result && Array.isArray(result.materialResults) ? result.materialResults : []
+    materialResults.forEach(item => {
+      const value = item.result && item.result.ok ? item.result.value.toFixed(2) : '-'
+      patch[`stages[${stage}].materials[${item.materialIndex}].cost`] = value
+    })
+    if (materialResults.length === 0 && (!result || !result.ok)) {
+      const materials = this.data.stages[stage] && Array.isArray(this.data.stages[stage].materials)
+        ? this.data.stages[stage].materials
+        : []
+      materials.forEach((item, materialIndex) => {
+        patch[`stages[${stage}].materials[${materialIndex}].cost`] = '-'
+      })
+    }
+    const materialCost = result && Number.isFinite(result.materialCost) ? result.materialCost : null
+    const processCost = result && Number.isFinite(result.processCost) ? result.processCost : null
+    patch[`stages[${stage}].stageMatCost`] = materialCost === null ? '-' : materialCost.toFixed(2)
+    patch[`stages[${stage}].stageProcCost`] = processCost === null ? '-' : processCost.toFixed(2)
+    patch[`stages[${stage}].stageTotalCost`] = stageResult ? stageResult.value.toFixed(2) : '-'
+    this.setData(patch)
+  },
+
+  _publishCostPlan(result, publishFinal) {
+    this._invalidateFinalResult()
+    const patch = { errors: {} }
+    const planStages = result && Array.isArray(result.stages) ? result.stages : []
+    if (planStages.length === 0 && (!result || !result.ok)) {
+      const stages = Array.isArray(this.data.stages) ? this.data.stages : []
+      stages.forEach((stage, stageIndex) => {
+        const materials = Array.isArray(stage.materials) ? stage.materials : []
+        materials.forEach((item, materialIndex) => {
+          patch[`stages[${stageIndex}].materials[${materialIndex}].cost`] = '-'
+        })
+        patch[`stages[${stageIndex}].stageMatCost`] = '-'
+        patch[`stages[${stageIndex}].stageProcCost`] = '-'
+        patch[`stages[${stageIndex}].stageTotalCost`] = '-'
+        patch[`stages[${stageIndex}].accumCost`] = '-'
+      })
+    }
+    planStages.forEach(stageEntry => {
+      const stageIndex = stageEntry.stageIndex
+      const stageResult = stageEntry.stageResult
+      const stageErrors = this._costErrorsFromStageResult(stageResult, stageIndex)
+      if (stageEntry.yieldResult && !stageEntry.yieldResult.ok) {
+        this._mergeCostErrorMap(patch.errors, stageEntry.yieldResult, `s${stageIndex}_yield`)
+      }
+      Object.assign(patch.errors, stageErrors)
+
+      const materialResults = stageResult && Array.isArray(stageResult.materialResults)
+        ? stageResult.materialResults
+        : []
+      materialResults.forEach(item => {
+        patch[`stages[${stageIndex}].materials[${item.materialIndex}].cost`] = item.result && item.result.ok
+          ? item.result.value.toFixed(2)
+          : '-'
+      })
+      const materialCost = stageResult && Number.isFinite(stageResult.materialCost) ? stageResult.materialCost : null
+      const processCost = stageResult && Number.isFinite(stageResult.processCost) ? stageResult.processCost : null
+      patch[`stages[${stageIndex}].stageMatCost`] = materialCost === null ? '-' : materialCost.toFixed(2)
+      patch[`stages[${stageIndex}].stageProcCost`] = processCost === null ? '-' : processCost.toFixed(2)
+      patch[`stages[${stageIndex}].stageTotalCost`] = stageResult && stageResult.ok ? stageResult.value.toFixed(2) : '-'
+      patch[`stages[${stageIndex}].accumCost`] = Number.isFinite(stageEntry.accumulatedCost)
+        ? stageEntry.accumulatedCost.toFixed(2)
+        : '-'
+    })
+
+    if (result && result.tax && !result.tax.ok) {
+      this._mergeCostErrorMap(patch.errors, result.tax, 'global')
+    }
+    if (result && !result.ok && Array.isArray(result.errors)) {
+      result.errors.forEach(error => {
+        if (error.source === 'tax') this._mergeCostErrorMap(patch.errors, error.result, 'global')
+      })
+    }
+
+    if (publishFinal && result && result.ok) {
+      patch.res_final_cost = result.value.toFixed(2)
+      patch.final_yield = result.finalYield.toFixed(2)
+      patch.calculationVersion = 2
+      patch.calculationSuccess = true
+    } else if (publishFinal) {
+      patch.res_final_cost = '-'
+      patch.final_yield = '-'
+      patch.calculationVersion = 2
+      patch.calculationSuccess = false
+    }
+    this.setData(patch)
   },
 
   clearError(key) {
@@ -266,76 +453,43 @@ Page({
   _updateStageMatSum(stageIdx) {
     const list = this.data.stages;
     const stage = list[stageIdx];
+    const materials = stage && Array.isArray(stage.materials) ? stage.materials : [];
     let sum = 0;
-    stage.materials.forEach(m => {
-      if (m.cost && !isNaN(parseFloat(m.cost))) {
-        sum += parseFloat(m.cost);
-      }
+    let hasInvalidMaterial = false;
+    materials.forEach(m => {
+      const cost = Number(m && m.cost);
+      if (m && m.cost !== undefined && m.cost !== null && m.cost !== '' && Number.isFinite(cost)) sum += cost;
+      else hasInvalidMaterial = true;
     });
     // 更新数据，保留2位小数
     const key = `stages[${stageIdx}].stageMatCost`;
-    this.setData({ [key]: sum.toFixed(2) });
+    this.setData({ [key]: hasInvalidMaterial ? '-' : sum.toFixed(2) });
   },
 
   calcMaterialItem(e) {
     const { stage, index } = e.currentTarget.dataset;
     const list = this.data.stages;
     const item = list[stage].materials[index];
-    const toExFactor = getTaxFactor(this.data.taxMode, this.data.vatRate);
+    if (typeof this._invalidateFinalResult === 'function') this._invalidateFinalResult();
+    const tax = calculateTaxFactor(this.data.taxMode, this.data.vatRate);
+    const result = tax.ok
+      ? calculateMaterialCost(item, tax.value)
+      : tax;
+    const errors = this._mapCostErrors(result, `s${stage}_m${index}`);
+    this.setData({ errors });
 
-    let currentErrors = {};
-    let isValid = true;
-    let cost = 0;
-
-    // 1. 基础价格校验
-    if (!this.validateField(item.price, `s${stage}_m${index}_price`, currentErrors)) isValid = false;
-
-    if (item.type === 'glue') {
-      // 2. 胶水参数校验
-      if (!this.validatePercentage(item.solid, `s${stage}_m${index}_solid`, currentErrors)) isValid = false;
-      if (!this.validateField(item.gsm, `s${stage}_m${index}_gsm`, currentErrors)) isValid = false;
-      if (!this.validatePercentage(item.eff, `s${stage}_m${index}_eff`, currentErrors)) isValid = false;
-
-      if (isValid) {
-        cost = calcGlueCost({ price: item.price, solid: item.solid, gsm: item.gsm, eff: item.eff, toExFactor });
-      }
-    } else {
-      // 3. 膜材参数校验
-      if (!this.validateField(item.widthRaw, `s${stage}_m${index}_widthRaw`, currentErrors)) isValid = false;
-      if (!this.validateField(item.widthValid, `s${stage}_m${index}_widthValid`, currentErrors)) isValid = false;
-      if (isValid) {
-        cost = calcFilmCost({ price: item.price, widthRaw: item.widthRaw, widthValid: item.widthValid, toExFactor });
-      }
-    }
-
-    this.setData({ errors: currentErrors });
-
-    // 4. ★★★ 核心修复：更精准的报错提示
-    if (!isValid) {
-      // ★ 级联重置：材料失败时，本工序总成本和累计都需要重置
+    if (!result.ok) {
       this.setData({
         [`stages[${stage}].materials[${index}].cost`]: '-',
         [`stages[${stage}].stageTotalCost`]: '-',
         [`stages[${stage}].accumCost`]: '-'
-      }, () => {
-        this._updateStageMatSum(stage);
-      });
-
-      const errorValues = Object.values(currentErrors);
-      if (errorValues.includes('range')) {
-        return wx.showToast({ title: '数值需在0-100之间', icon: 'none' });
-      } else {
-        return wx.showToast({ title: '红色项必填', icon: 'none' });
-      }
+      }, () => this._updateStageMatSum(stage));
+      return wx.showToast({ title: this._costErrorMessage(result), icon: 'none' });
     }
 
-    const costStr = cost.toFixed(2);
-    const key = `stages[${stage}].materials[${index}].cost`;
-
-    this.setData({ [key]: costStr }, () => {
+    this.setData({ [`stages[${stage}].materials[${index}].cost`]: result.value.toFixed(2) }, () => {
       this._updateStageMatSum(stage);
     });
-
     wx.showToast({ title: '已更新', icon: 'success', duration: 800 });
   },
 
@@ -343,460 +497,78 @@ Page({
   calcProcessItem(e) {
     const { stage } = e.currentTarget.dataset;
     const list = this.data.stages;
-    const p = list[stage].process;
-
-    // 1. 基础校验
-    let currentErrors = {};
-    let isValid = true;
-
-    if (!this.validateField(p.machRate, `s${stage}_proc_machRate`, currentErrors)) isValid = false;
-    if (!this.validateField(p.laborRate, `s${stage}_proc_laborRate`, currentErrors)) isValid = false;
-    if (!this.validateField(p.speed, `s${stage}_proc_speed`, currentErrors)) isValid = false;
-    if (!this.validateField(p.orderLen, `s${stage}_proc_orderLen`, currentErrors)) isValid = false;
-
-    // 👇 这一行就是你之前缺少的，一定要加上！
-    if (!this.validateField(p.wasteLen, `s${stage}_proc_wasteLen`, currentErrors)) isValid = false;
-
-    this.setData({ errors: currentErrors });
-
-    // 错误弹窗提示
-    const errorValues = Object.values(currentErrors);
-    if (errorValues.includes('range')) {
-      // ★ 重置结果为'-'
-      this.setData({ [`stages[${stage}].stageProcCost`]: '-' });
-      return wx.showToast({ title: '数值需在0-100之间', icon: 'none' });
-    } else if (!isValid) {
-      // ★ 重置结果为'-'
-      this.setData({ [`stages[${stage}].stageProcCost`]: '-' });
-      return wx.showToast({ title: '红色项必填', icon: 'none' });
-    }
-
-    // 2. 向上寻找有效的“膜宽”
-    let refWidth = 0;
-    for (let i = parseInt(stage); i >= 0; i--) {
-      const foundMat = list[i].materials.find(m => m.type === 'film' && m.widthValid && parseFloat(m.widthValid) > 0);
-      if (foundMat) {
-        refWidth = parseFloat(foundMat.widthValid);
-        break;
-      }
-    }
-
-    if (refWidth === 0) {
-      // ★ 重置结果为'-'
-      this.setData({ [`stages[${stage}].stageProcCost`]: '-' });
-      return wx.showToast({ title: '未找到有效涂宽(膜宽)', icon: 'none' });
-    }
-
-    // 3. 计算逻辑
-    const Rm = parseFloat(p.machRate) || 0;
-    const Rl = parseFloat(p.laborRate) || 0;
-    const V = parseFloat(p.speed) || 0;
-    const Lo = parseFloat(p.orderLen) || 0;
-    const Lw = parseFloat(p.wasteLen) || 0;
-
-    // 小时产能 m²/h = 速度 * 60 * (涂宽mm / 1000)
-    const hourlyOutput = V * 60 * (refWidth / 1000);
-
-    let cost = 0;
-    if (hourlyOutput > 0 && Lo > 0) {
-      const baseCost = (Rm + Rl) / hourlyOutput;
-      const scale = (Lo + Lw) / Lo; // 摊销系数
-      cost = baseCost * scale;
-
-      const costStr = cost.toFixed(2);
-      this.setData({ [`stages[${stage}].stageProcCost`]: costStr });
-      wx.showToast({ title: '已更新', icon: 'success', duration: 800 });
-    } else {
-      // ★ 级联重置
+    if (typeof this._invalidateFinalResult === 'function') this._invalidateFinalResult();
+    const tax = calculateTaxFactor(this.data.taxMode, this.data.vatRate);
+    const stageResult = tax.ok
+      ? calculateStageCost(list[stage], { stages: list, stageIndex: Number(stage), toExFactor: tax.value })
+      : tax;
+    const processResult = stageResult.processResult || stageResult;
+    const errors = this._mapCostErrors(processResult, `s${stage}_proc`);
+    this.setData({ errors });
+    if (!processResult.ok) {
       this.setData({
         [`stages[${stage}].stageProcCost`]: '-',
         [`stages[${stage}].stageTotalCost`]: '-',
         [`stages[${stage}].accumCost`]: '-'
       });
-      wx.showToast({ title: '参数无效(速度/长度需>0)', icon: 'none' });
+      return wx.showToast({ title: this._costErrorMessage(processResult), icon: 'none' });
     }
+    this.setData({ [`stages[${stage}].stageProcCost`]: processResult.value.toFixed(2) });
+    wx.showToast({ title: '已更新', icon: 'success', duration: 800 });
   },
 
   // ★★★ 本工序总成本计算：只算投入，不校验良率，不依赖前序 ★★★
   calcStageTotal(e) {
-    const { stage } = e.currentTarget.dataset;
-    const list = this.data.stages;
-    const sData = list[stage];
-    const vat = parseFloat(this.data.vatRate) / 100 || 0.13;
-    const toExFactor = this.data.taxMode === 'inc' ? (1 / (1 + vat)) : 1;
-
-    let currentErrors = {};
-    let hasError = false;
-    let totalMatCost = 0;
-
-    // 1. 重新计算所有材料成本 (确保数据是最新的)
-    sData.materials.forEach((m, mIdx) => {
-      let c = 0; let valid = true;
-
-      // 校验材料必填项
-      if (!this.validateField(m.price, `s${stage}_m${mIdx}_price`, currentErrors)) valid = false;
-
-      if (m.type === 'glue') {
-        if (!this.validatePercentage(m.solid, `s${stage}_m${mIdx}_solid`, currentErrors)) valid = false;
-        if (!this.validateField(m.gsm, `s${stage}_m${mIdx}_gsm`, currentErrors)) valid = false;
-        if (!this.validatePercentage(m.eff, `s${stage}_m${mIdx}_eff`, currentErrors)) valid = false;
-
-        if (valid) {
-          const E = parseFloat(m.eff) / 100;
-          // 胶水成本计算
-          c = (parseFloat(m.gsm) / (parseFloat(m.solid) / 100) / 1000 / E) * parseFloat(m.price) * toExFactor;
-        }
-      } else {
-        if (!this.validateField(m.widthRaw, `s${stage}_m${mIdx}_widthRaw`, currentErrors)) valid = false;
-        if (!this.validateField(m.widthValid, `s${stage}_m${mIdx}_widthValid`, currentErrors)) valid = false;
-
-        if (valid) {
-          // 膜材成本计算
-          c = (parseFloat(m.price) * toExFactor) / (parseFloat(m.widthValid) / parseFloat(m.widthRaw));
-        }
-      }
-
-      if (!valid) {
-        hasError = true;
-        // ★ 级联重置：校验失败的材料，成本重置为'-'
-        m.cost = '-';
-      } else {
-        // 更新单项显示
-        m.cost = c.toFixed(2);
-        totalMatCost += c;
-      }
-    });
-
-    // 2. 重新计算工艺成本
-    const p = sData.process;
-    let procCost = 0;
-    let procValid = true;
-
-    // 校验工艺必填项
-    if (!this.validateField(p.machRate, `s${stage}_proc_machRate`, currentErrors)) procValid = false;
-    if (!this.validateField(p.laborRate, `s${stage}_proc_laborRate`, currentErrors)) procValid = false;
-    if (!this.validateField(p.speed, `s${stage}_proc_speed`, currentErrors)) procValid = false;
-    if (!this.validateField(p.orderLen, `s${stage}_proc_orderLen`, currentErrors)) procValid = false;
-    if (!this.validateField(p.wasteLen, `s${stage}_proc_wasteLen`, currentErrors)) procValid = false;
-
-    if (!procValid) hasError = true;
-
-    // 寻找膜宽 (用于工艺计算)
-    let refWidth = 0;
-    for (let i = parseInt(stage); i >= 0; i--) {
-      const foundMat = list[i].materials.find(m => m.type === 'film' && m.widthValid && parseFloat(m.widthValid) > 0);
-      if (foundMat) { refWidth = parseFloat(foundMat.widthValid); break; }
-    }
-
-    // ★ 级联重置：工艺校验失败时，工艺成本重置为'-'
-    if (!procValid || refWidth === 0) {
-      sData.stageProcCost = '-';
-    } else {
-      const output = parseFloat(p.speed) * 60 * (refWidth / 1000);
-      const scale = (parseFloat(p.orderLen) + parseFloat(p.wasteLen)) / parseFloat(p.orderLen);
-      if (output > 0) {
-        procCost = ((parseFloat(p.machRate) + parseFloat(p.laborRate)) / output) * scale;
-        sData.stageProcCost = procCost.toFixed(2);
-      } else {
-        sData.stageProcCost = '-';
-      }
-    }
-
-    // 更新材料小计（考虑失败的材料）
-    sData.stageMatCost = hasError ? '-' : totalMatCost.toFixed(2);
-
-    // 3. 计算本工序总和
-    const stageTotal = hasError ? 0 : totalMatCost + procCost;
-    sData.stageTotalCost = hasError ? '-' : stageTotal.toFixed(2);
-
-    // ★★★ 关键修复：无论是否有错误，都先更新所有数据 ★★★
-    const key = `stages[${stage}]`;
-    this.setData({
-      errors: currentErrors,
-      [`${key}.materials`]: sData.materials, // 更新材料单价显示（含'-'）
-      [`${key}.stageMatCost`]: sData.stageMatCost,
-      [`${key}.stageProcCost`]: sData.stageProcCost,
-      [`${key}.stageTotalCost`]: sData.stageTotalCost,
-      [`${key}.accumCost`]: '-' // 因为 Cstage 变了，累计也需要重新计算
-    });
-
-    // 4. 错误处理
-    const errorValues = Object.values(currentErrors);
-    if (errorValues.includes('range')) {
-      return wx.showToast({ title: '数值需在0-100之间', icon: 'none' });
-    } else if (hasError) {
-      return wx.showToast({ title: '红色项必填', icon: 'none' });
-    }
-
+    const stageIndex = Number(e.currentTarget.dataset.stage);
+    const tax = calculateTaxFactor(this.data.taxMode, this.data.vatRate);
+    const result = tax.ok
+      ? calculateStageCost(this.data.stages[stageIndex], {
+          stages: this.data.stages,
+          stageIndex,
+          toExFactor: tax.value
+        })
+      : tax;
+    const errors = this._costErrorsFromStageResult(result, stageIndex);
+    this._publishStageResult(result, stageIndex, null, errors);
+    if (!result.ok) return wx.showToast({ title: this._costErrorMessage(result.errors ? result.errors[0].result : result), icon: 'none' });
     wx.showToast({ title: '已更新 Cstage', icon: 'success', duration: 800 });
   },
 
   // ★★★ 计算累计成本（一键计算：自动计算所有前序Cstage + 累计） ★★★
   calcAccumCost(e) {
-    const targetStage = parseInt(e.currentTarget.dataset.stage);
-    const stages = JSON.parse(JSON.stringify(this.data.stages)); // 深拷贝
-    const vat = parseFloat(this.data.vatRate) / 100 || 0.13;
-    const toExFactor = this.data.taxMode === 'inc' ? (1 / (1 + vat)) : 1;
-
-    let runningAccum = 0;
-    let hasError = false;
-    let firstErrorMsg = '';
-
-    // 1. 遍历从第0道到当前道，自动计算每道的Cstage和Caccum
-    for (let i = 0; i <= targetStage; i++) {
-      const stage = stages[i];
-      let stageMatSum = 0;
-      let matHasError = false;
-      let procHasError = false;
-
-      // 1.1 计算材料成本
-      stage.materials.forEach((m) => {
-        let c = 0;
-        let valid = true;
-
-        if (!m.price || m.price === '') valid = false;
-
-        if (m.type === 'glue') {
-          if (!m.solid || !m.gsm || !m.eff) valid = false;
-          const solidVal = parseFloat(m.solid);
-          const effVal = parseFloat(m.eff);
-          if (valid && (solidVal <= 0 || solidVal > 100 || effVal <= 0 || effVal > 100)) valid = false;
-
-          if (valid) {
-            const E = effVal / 100;
-            c = (parseFloat(m.gsm) / (solidVal / 100) / 1000 / E) * parseFloat(m.price) * toExFactor;
-          }
-        } else {
-          if (!m.widthRaw || !m.widthValid) valid = false;
-          if (valid) {
-            c = (parseFloat(m.price) * toExFactor) / (parseFloat(m.widthValid) / parseFloat(m.widthRaw));
-          }
-        }
-
-        if (!valid) {
-          matHasError = true;
-          m.cost = '-';
-        } else {
-          m.cost = c.toFixed(2);
-          stageMatSum += c;
-        }
-      });
-
-      // 1.2 计算工艺成本
-      const p = stage.process;
-      let procCost = 0;
-
-      if (!p.machRate || !p.laborRate || !p.speed || !p.orderLen || p.wasteLen === undefined || p.wasteLen === '') {
-        procHasError = true;
-      }
-
-      // 寻找膜宽
-      let refW = 0;
-      for (let k = i; k >= 0; k--) {
-        const found = stages[k].materials.find(m => m.type === 'film' && m.widthValid && parseFloat(m.widthValid) > 0);
-        if (found) { refW = parseFloat(found.widthValid); break; }
-      }
-
-      if (!procHasError && refW > 0) {
-        const output = parseFloat(p.speed) * 60 * (refW / 1000);
-        const scale = (parseFloat(p.orderLen) + parseFloat(p.wasteLen)) / parseFloat(p.orderLen);
-        if (output > 0) {
-          procCost = ((parseFloat(p.machRate) + parseFloat(p.laborRate)) / output) * scale;
-          stage.stageProcCost = procCost.toFixed(2);
-        } else {
-          procHasError = true;
-          stage.stageProcCost = '-';
-        }
-      } else {
-        procHasError = true;
-        stage.stageProcCost = '-';
-      }
-
-      // 1.3 更新材料小计和本工序总成本
-      stage.stageMatCost = matHasError ? '-' : stageMatSum.toFixed(2);
-      const stageTotal = (matHasError || procHasError) ? 0 : stageMatSum + procCost;
-      stage.stageTotalCost = (matHasError || procHasError) ? '-' : stageTotal.toFixed(2);
-
-      // 1.4 检查良率
-      const yieldVal = parseFloat(stage.yield);
-      const yieldValid = !isNaN(yieldVal) && yieldVal > 0 && yieldVal <= 100;
-
-      // 1.5 计算累计成本
-      if (matHasError || procHasError || !yieldValid) {
-        stage.accumCost = '-';
-        if (!hasError) {
-          hasError = true;
-          if (matHasError) firstErrorMsg = `工序${i + 1}材料数据不完整`;
-          else if (procHasError) firstErrorMsg = `工序${i + 1}工艺数据不完整`;
-          else firstErrorMsg = `工序${i + 1}良率无效(1-100)`;
-        }
-      } else {
-        const y = yieldVal / 100;
-        runningAccum = (runningAccum + stageTotal) / y;
-        stage.accumCost = runningAccum.toFixed(2);
-      }
+    const targetStage = Number(e.currentTarget.dataset.stage);
+    const result = calculateCostPlan({
+      stages: this.data.stages,
+      taxMode: this.data.taxMode,
+      vatRate: this.data.vatRate,
+      targetStage
+    });
+    this._publishCostPlan(result, false);
+    if (!result.ok) {
+      const first = result.errors && result.errors[0];
+      return wx.showToast({ title: this._costErrorMessage(first && first.result ? first.result : result), icon: 'none', duration: 2000 });
     }
-
-    // 2. 更新所有数据到界面
-    const updates = {};
-    for (let i = 0; i <= targetStage; i++) {
-      const s = stages[i];
-      updates[`stages[${i}].materials`] = s.materials;
-      updates[`stages[${i}].stageMatCost`] = s.stageMatCost;
-      updates[`stages[${i}].stageProcCost`] = s.stageProcCost;
-      updates[`stages[${i}].stageTotalCost`] = s.stageTotalCost;
-      updates[`stages[${i}].accumCost`] = s.accumCost;
-    }
-    this.setData(updates);
-
-    // 3. 显示结果
-    if (hasError) {
-      wx.showToast({ title: firstErrorMsg, icon: 'none', duration: 2000 });
-    } else {
-      wx.showToast({ title: '已更新累计成本', icon: 'success', duration: 800 });
-    }
+    wx.showToast({ title: '已更新累计成本', icon: 'success', duration: 800 });
   },
 
-  calculateAll() {
-    const d = this.data;
-    const vat = parseFloat(d.vatRate) / 100 || 0.13;
-    const toExFactor = d.taxMode === 'inc' ? (1 / (1 + vat)) : 1;
-
-    let runningTotal = 0;
-    let totalYield = 1;
-    let errs = {};
-    let hasError = false;
-
-    const newStages = JSON.parse(JSON.stringify(d.stages));
-
-    newStages.forEach((stage, sIdx) => {
-      let stageHasError = false;
-      if (!this.validatePercentage(stage.yield, `s${sIdx}_yield`, errs)) {
-        hasError = true;
-        stageHasError = true;
-      }
-
-      let stageMatSum = 0;
-      let matHasError = false;
-
-      stage.materials.forEach((m, mIdx) => {
-        let c = 0; let valid = true;
-        if (!this.validateField(m.price, `s${sIdx}_m${mIdx}_price`, errs)) valid = false;
-
-        if (m.type === 'glue') {
-          if (!this.validatePercentage(m.solid, `s${sIdx}_m${mIdx}_solid`, errs)) valid = false;
-          if (!this.validateField(m.gsm, `s${sIdx}_m${mIdx}_gsm`, errs)) valid = false;
-          if (!this.validatePercentage(m.eff, `s${sIdx}_m${mIdx}_eff`, errs)) valid = false;
-
-          if (valid) {
-            const E = parseFloat(m.eff) / 100;
-            c = (parseFloat(m.gsm) / (parseFloat(m.solid) / 100) / 1000 / E) * parseFloat(m.price) * toExFactor;
-          }
-        } else {
-          if (!this.validateField(m.widthRaw, `s${sIdx}_m${mIdx}_widthRaw`, errs)) valid = false;
-          if (!this.validateField(m.widthValid, `s${sIdx}_m${mIdx}_widthValid`, errs)) valid = false;
-
-          if (valid) {
-            c = (parseFloat(m.price) * toExFactor) / (parseFloat(m.widthValid) / parseFloat(m.widthRaw));
-          }
-        }
-
-        if (!valid) {
-          hasError = true;
-          matHasError = true;
-          // ★ 级联重置：校验失败的材料显示'-'
-          m.cost = '-';
-        } else {
-          m.cost = c.toFixed(2);
-          stageMatSum += c;
-        }
-      });
-
-      const p = stage.process;
-      let pCost = 0;
-
-      let procValid = true;
-      if (!this.validateField(p.machRate, `s${sIdx}_proc_machRate`, errs)) procValid = false;
-      if (!this.validateField(p.laborRate, `s${sIdx}_proc_laborRate`, errs)) procValid = false;
-      if (!this.validateField(p.speed, `s${sIdx}_proc_speed`, errs)) procValid = false;
-      if (!this.validateField(p.orderLen, `s${sIdx}_proc_orderLen`, errs)) procValid = false;
-      if (!this.validateField(p.wasteLen, `s${sIdx}_proc_wasteLen`, errs)) procValid = false;
-
-      if (!procValid) hasError = true;
-
-      let refW = 0;
-      for (let i = sIdx; i >= 0; i--) {
-        const found = newStages[i].materials.find(m => m.type === 'film' && m.widthValid);
-        if (found) { refW = parseFloat(found.widthValid); break; }
-      }
-
-      // ★ 级联重置：工艺校验失败或无膜宽时显示'-'
-      if (!procValid || refW === 0) {
-        stage.stageProcCost = '-';
-      } else {
-        const output = parseFloat(p.speed) * 60 * (refW / 1000);
-        const scale = (parseFloat(p.orderLen) + parseFloat(p.wasteLen)) / parseFloat(p.orderLen);
-        if (output > 0) {
-          pCost = ((parseFloat(p.machRate) + parseFloat(p.laborRate)) / output) * scale;
-          stage.stageProcCost = pCost.toFixed(2);
-        } else {
-          stage.stageProcCost = '-';
-        }
-      }
-
-      // ★ 级联重置：材料有错误时小计显示'-'
-      stage.stageMatCost = matHasError ? '-' : stageMatSum.toFixed(2);
-
-      // 本工序总成本
-      let currentStageTotal = matHasError || !procValid ? 0 : stageMatSum + pCost;
-
-      stage.stageTotalCost = (matHasError || !procValid || refW === 0) ? '-' : currentStageTotal.toFixed(2);
-
-      // ★ 级联重置：如果本工序有任何错误，accumCost也显示'-'
-      if (matHasError || !procValid || refW === 0 || stageHasError) {
-        stage.accumCost = '-';
-        // 后续工序的累计也无法计算，但继续循环以显示各工序的错误
-      } else {
-        const y = parseFloat(stage.yield) / 100 || 1;
-        if (y > 0) {
-          totalYield *= y;
-          runningTotal = (runningTotal + currentStageTotal) / y;
-        }
-        stage.accumCost = runningTotal.toFixed(2);
-      }
+  calculateAll(silent) {
+    const isSilent = silent === true;
+    const result = calculateCostPlan({
+      stages: this.data.stages,
+      taxMode: this.data.taxMode,
+      vatRate: this.data.vatRate
     });
-
-    // ★★★ 关键修复：无论是否有错误，都先更新 stages 数据（显示 '-' 的部分）
-    this.setData({ errors: errs, stages: newStages });
-
-    if (hasError) {
-      // 有错误时，重置最终结果为 '-'
-      this.setData({ res_final_cost: '-', final_yield: '-' });
-
-      const errorValues = Object.values(errs);
-      if (errorValues.includes('range')) {
-        return wx.showToast({ title: '存在数值超出0-100范围，请检查', icon: 'none', duration: 2500 });
-      } else {
-        return wx.showToast({ title: '请补全红色必填项', icon: 'none' });
-      }
+    this._publishCostPlan(result, true);
+    if (!result.ok) {
+      const first = result.errors && result.errors[0];
+      if (!isSilent) return wx.showToast({ title: this._costErrorMessage(first && first.result ? first.result : result), icon: 'none', duration: 2500 });
+      return;
     }
-
-    let final = runningTotal;
-    if (d.taxMode === 'inc') final *= (1 + vat);
-
-    // ★★★ 最终良率保留2位小数，防止显示过长 ★★★
-    const finalYieldStr = (totalYield * 100).toFixed(2);
-
-    this.setData({
-      res_final_cost: final.toFixed(2),
-      final_yield: finalYieldStr
-    });
-
-    wx.showToast({ title: '计算完成', icon: 'success' });
+    if (!isSilent) wx.showToast({ title: '计算完成', icon: 'success' });
   },
 
   saveCostHistory() {
-    if (this.data.res_final_cost === '-') {
+    if (this.data.res_final_cost === '-' || this.data.calculationSuccess !== true) {
       wx.showToast({ title: '请先计算成本', icon: 'none' });
       return;
     }
@@ -813,7 +585,9 @@ Page({
       vatRate: this.data.vatRate,
       stages: this.data.stages,
       final_yield: this.data.final_yield,
-      res_final_cost: this.data.res_final_cost
+      res_final_cost: this.data.res_final_cost,
+      calculationVersion: 2,
+      calculationSuccess: true
     };
 
     saveHistory('cost', 'costing', displayData, rawData);
@@ -822,12 +596,13 @@ Page({
   },
 
   addStage(name) {
+    this._invalidateFinalResult();
     const list = this.data.stages;
     list.forEach(s => s.folded = true);
     list.push({
       name: typeof name === 'string' ? name : '',
       yield: '', materials: [], process: { speed: '', machRate: '', laborRate: '', orderLen: '', wasteLen: '' },
-      stageMatCost: 0, stageProcCost: 0, stageTotalCost: 0, accumCost: 0,
+      stageMatCost: '-', stageProcCost: '-', stageTotalCost: '-', accumCost: '-',
       folded: false, matFolded: false, procFolded: false
     });
     this.setData({ stages: list });
@@ -846,6 +621,7 @@ Page({
   },
   addMaterial(e) { this.addMaterialToStage(e.currentTarget.dataset.stage, e.currentTarget.dataset.type); },
   addMaterialToStage(sIdx, type) {
+    this._invalidateFinalResult();
     const list = this.data.stages;
     const stage = list[sIdx];
     const existingCount = stage.materials.filter(m => m.type === type).length;
@@ -866,7 +642,17 @@ Page({
     });
   },
 
-  moveMaterial(e) { const { stage, index, dir } = e.currentTarget.dataset; const list = this.data.stages; const mats = list[stage].materials; const t = index + dir; if (t >= 0 && t < mats.length) { [mats[index], mats[t]] = [mats[t], mats[index]]; this.setData({ stages: list }); } },
+  moveMaterial(e) {
+    const { stage, index, dir } = e.currentTarget.dataset;
+    const list = this.data.stages;
+    const mats = list[stage].materials;
+    const t = index + dir;
+    if (t >= 0 && t < mats.length) {
+      this._invalidateFinalResult();
+      [mats[index], mats[t]] = [mats[t], mats[index]];
+      this.setData({ stages: list });
+    }
+  },
 
   onInput(e) {
     const { field, stage, index, type } = e.currentTarget.dataset; const val = e.detail.value;
@@ -876,8 +662,8 @@ Page({
     const list = this.data.stages;
 
     if (isPercentageField && val !== '') {
-      const num = parseFloat(val);
-      if (isNaN(num) || num < 0 || num > 100) {
+      const num = Number(typeof val === 'string' ? val.trim() : val);
+      if (!Number.isFinite(num) || num < 0 || num > 100) {
         wx.showToast({ title: `${percentageLabel}需在0-100%之间`, icon: 'none' });
         if (type === 'stage_yield') return list[stage].yield || '';
         if (type === 'material') return list[stage].materials[index][field] || '';
@@ -889,6 +675,12 @@ Page({
     if (type === 'material') k = `s${stage}_m${index}_${field}`; else if (type === 'process') k = `s${stage}_proc_${field}`; else if (type === 'stage_yield') k = `s${stage}_yield`;
 
     if (k) this.clearError(k);
+
+    const affectsCalculation = type === 'global'
+      || type === 'stage_yield'
+      || type === 'process'
+      || (type === 'material' && field !== 'name');
+    if (affectsCalculation && typeof this._invalidateFinalResult === 'function') this._invalidateFinalResult();
 
     if (type === 'global') this.setData({ [field]: val }); else if (type === 'stage_name') list[stage].name = val; else if (type === 'stage_yield') list[stage].yield = val; else if (type === 'process') list[stage].process[field] = val; else if (type === 'material') list[stage].materials[index][field] = val;
     else if (type === 'save_name') this.setData({ tempRecipeName: val });
@@ -921,35 +713,15 @@ Page({
     if (!stage) return;
     const item = stage.materials[matIdx];
     if (!item) return;
-    const toExFactor = getTaxFactor(this.data.taxMode, this.data.vatRate);
-
-    let cost = 0;
-    let canCalc = false;
-
-    if (item.type === 'glue') {
-      // 检查胶水必填字段
-      if (item.price && item.solid && item.gsm && item.eff) {
-        const solid = parseFloat(item.solid);
-        const eff = parseFloat(item.eff);
-        if (solid > 0 && solid <= 100 && eff > 0 && eff <= 100) {
-          cost = calcGlueCost({ price: item.price, solid: item.solid, gsm: item.gsm, eff: item.eff, toExFactor });
-          canCalc = true;
-        }
-      }
-    } else {
-      // 检查膜材必填字段
-      if (item.price && item.widthRaw && item.widthValid) {
-        cost = calcFilmCost({ price: item.price, widthRaw: item.widthRaw, widthValid: item.widthValid, toExFactor });
-        canCalc = true;
-      }
-    }
-
-    if (canCalc) {
-      const key = `stages[${stageIdx}].materials[${matIdx}].cost`;
-      this.setData({ [key]: cost.toFixed(2) }, () => {
-        this._updateStageMatSum(stageIdx);
-      });
-    }
+    this._invalidateFinalResult();
+    const tax = calculateTaxFactor(this.data.taxMode, this.data.vatRate);
+    const result = tax.ok ? calculateMaterialCost(item, tax.value) : tax;
+    const errors = this._mapCostErrors(result, `s${stageIdx}_m${matIdx}`);
+    const key = `stages[${stageIdx}].materials[${matIdx}].cost`;
+    this.setData({
+      [key]: result.ok ? result.value.toFixed(2) : '-',
+      errors
+    }, () => this._updateStageMatSum(stageIdx));
   },
 
   // ★★★ 分项计算：工艺成本 ★★★
@@ -957,37 +729,24 @@ Page({
     const list = this.data.stages;
     const stage = list[stageIdx];
     if (!stage) return;
-    const p = stage.process;
-
-    // 检查必填字段
-    if (!p.machRate || !p.laborRate || !p.speed || !p.orderLen || p.wasteLen === '' || p.wasteLen === undefined) return;
-
-    // 寻找膜宽
-    let refWidth = 0;
-    for (let i = stageIdx; i >= 0; i--) {
-      const foundMat = list[i].materials.find(m => m.type === 'film' && m.widthValid && parseFloat(m.widthValid) > 0);
-      if (foundMat) { refWidth = parseFloat(foundMat.widthValid); break; }
-    }
-    if (refWidth === 0) return;
-
-    const Rm = parseFloat(p.machRate) || 0;
-    const Rl = parseFloat(p.laborRate) || 0;
-    const V = parseFloat(p.speed) || 0;
-    const Lo = parseFloat(p.orderLen) || 0;
-    const Lw = parseFloat(p.wasteLen) || 0;
-
-    const hourlyOutput = V * 60 * (refWidth / 1000);
-    if (hourlyOutput <= 0 || Lo <= 0) return;
-
-    const baseCost = (Rm + Rl) / hourlyOutput;
-    const scale = (Lo + Lw) / Lo;
-    const cost = baseCost * scale;
-
-    this.setData({ [`stages[${stageIdx}].stageProcCost`]: cost.toFixed(2) });
+    this._invalidateFinalResult();
+    const tax = calculateTaxFactor(this.data.taxMode, this.data.vatRate);
+    const stageResult = tax.ok
+      ? calculateStageCost(stage, { stages: list, stageIndex: Number(stageIdx), toExFactor: tax.value })
+      : tax;
+    const processResult = stageResult.processResult || stageResult;
+    const errors = this._mapCostErrors(processResult, `s${stageIdx}_proc`);
+    this.setData({
+      [`stages[${stageIdx}].stageProcCost`]: processResult.ok ? processResult.value.toFixed(2) : '-',
+      errors
+    });
   },
 
   // ... (其余代码：mixCal, formula, machCalc, laborCalc 等保持不变) ...
-  setTaxMode(e) { this.setData({ taxMode: e.currentTarget.dataset.mode }); },
+  setTaxMode(e) {
+    this._invalidateFinalResult();
+    this.setData({ taxMode: e.currentTarget.dataset.mode });
+  },
   loadRecipesFromStorage() { this.setData({ savedRecipeList: wx.getStorageSync('my_recipes') || [] }); },
   openMixCal(e) { this.setData({ showMixModal: true, mixTargetStageIdx: e.currentTarget.dataset.stage, mixTargetMatIdx: e.currentTarget.dataset.index, mixList: [{ name: '', ratio: '', price: '', solid: '' }], mixResultPrice: 0, mixResultSolid: 0, currentRecipeName: '' }); },
   closeMixModal() { this.setData({ showMixModal: false }); },
@@ -1071,7 +830,7 @@ Page({
   confirmOverwrite() { this._executeSave(this.data.pendingSaveName); },
   confirmSaveAsNew() { const originalName = this.data.pendingSaveName; const copyName = `${originalName}_副本${Math.floor(Math.random() * 100)}`; this._executeSave(copyName); },
   applyMixResult() { this.applyRecipe('临时配方', this.data.mixResultPrice, this.data.mixResultSolid); },
-  applyRecipe(name, p, s) { const { mixTargetStageIdx: si, mixTargetMatIdx: mi } = this.data; const list = this.data.stages; list[si].materials[mi].price = p; list[si].materials[mi].solid = s; if (!list[si].materials[mi].name.includes('胶')) list[si].materials[mi].name = name; this.setData({ stages: list }); this.clearError(`s${si}_m${mi}_price`); this.clearError(`s${si}_m${mi}_solid`); },
+  applyRecipe(name, p, s) { const { mixTargetStageIdx: si, mixTargetMatIdx: mi } = this.data; const list = this.data.stages; this._invalidateFinalResult(); list[si].materials[mi].price = p; list[si].materials[mi].solid = s; if (!list[si].materials[mi].name.includes('胶')) list[si].materials[mi].name = name; this.setData({ stages: list }); this.clearError(`s${si}_m${mi}_price`); this.clearError(`s${si}_m${mi}_solid`); },
   handleApplyOnly() { this.applyMixResult(); this.setData({ showMixModal: false }); },
   showFormula(e) {
     const t = e.currentTarget.dataset.type;
@@ -1128,7 +887,7 @@ Page({
   closeFormula() { this.setData({ showFormulaModal: false }); },
   openClearModal() { this.setData({ showClearModal: true }); },
   closeClearModal() { this.setData({ showClearModal: false }); },
-  doClearAll() { this.setData({ stages: [], res_final_cost: '-', final_yield: '-', errors: {}, showClearModal: false }); this.addStage(''); wx.showToast({ title: '已重置', icon: 'none' }); },
+  doClearAll() { this._invalidateFinalResult(); this.setData({ stages: [], res_final_cost: '-', final_yield: '-', calculationSuccess: false, errors: {}, showClearModal: false }); this.addStage(''); wx.showToast({ title: '已重置', icon: 'none' }); },
   openMachCal(e) { const idx = e.currentTarget.dataset.stage; this.setData({ showMachModal: true, machCalcTargetIdx: idx, machCalc: { fixCost: '', lines: '1', days: '26', hours: '24', util: '80', runCost: '', result: '-' } }); },
   closeMachModal() { this.setData({ showMachModal: false }); },
   onMachInput(e) {
@@ -1174,7 +933,7 @@ Page({
 
     this.setData({ ['machCalc.result']: res });
   },
-  applyMachResult() { if (this.data.machCalc.result === '-') return wx.showToast({ title: '参数不全', icon: 'none' }); const idx = this.data.machCalcTargetIdx; const list = this.data.stages; list[idx].process.machRate = this.data.machCalc.result; this.setData({ stages: list, showMachModal: false }); this.clearError(`s${idx}_proc_machRate`); },
+  applyMachResult() { if (this.data.machCalc.result === '-') return wx.showToast({ title: '参数不全', icon: 'none' }); const idx = this.data.machCalcTargetIdx; const list = this.data.stages; this._invalidateFinalResult(); list[idx].process.machRate = this.data.machCalc.result; this.setData({ stages: list, showMachModal: false }); this.clearError(`s${idx}_proc_machRate`); },
   openLaborCal(e) { const idx = e.currentTarget.dataset.stage; this.setData({ showLaborModal: true, laborCalcTargetIdx: idx, laborCalc: { headcount: '5', salary: '10000', days: '26', hours: '12', result: '-' } }); this.reCalcLabor({ headcount: '5', salary: '10000', days: '26', hours: '12', result: '-' }); },
   closeLaborModal() { this.setData({ showLaborModal: false }); },
   // ★★★ 人工费计算器：增加天数和小时的物理限制校验 ★★★
@@ -1216,5 +975,5 @@ Page({
     this.setData({ ['laborCalc.result']: res });
   },
   reCalcLabor(data) { const P = parseFloat(data.headcount) || 0; const S = parseFloat(data.salary) || 0; const D = parseFloat(data.days) || 0; const H = parseFloat(data.hours) || 0; let res = '-'; if (D > 0 && H > 0) { res = ((P * S) / (D * H)).toFixed(2); } this.setData({ laborCalc: { ...data, result: res } }); },
-  applyLaborResult() { if (this.data.laborCalc.result === '-') return wx.showToast({ title: '参数不全', icon: 'none' }); const idx = this.data.laborCalcTargetIdx; const list = this.data.stages; list[idx].process.laborRate = this.data.laborCalc.result; this.setData({ stages: list, showLaborModal: false }); this.clearError(`s${idx}_proc_laborRate`); }
+  applyLaborResult() { if (this.data.laborCalc.result === '-') return wx.showToast({ title: '参数不全', icon: 'none' }); const idx = this.data.laborCalcTargetIdx; const list = this.data.stages; this._invalidateFinalResult(); list[idx].process.laborRate = this.data.laborCalc.result; this.setData({ stages: list, showLaborModal: false }); this.clearError(`s${idx}_proc_laborRate`); }
 })
