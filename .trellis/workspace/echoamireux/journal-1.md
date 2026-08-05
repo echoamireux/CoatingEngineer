@@ -74,3 +74,25 @@ Committed the Trellis initialization baseline, documented project-specific nativ
 ### Status
 
 [OK] **Completed**
+
+
+## Session 4: 修复名词库重复渲染与调试器提示
+
+**Date**: 2026-08-05
+**Task**: 修复名词库重复渲染与调试器提示
+**Branch**: `dev`
+
+### Summary
+
+修复名词库分类与扁平列表重复渲染导致 82 个词条显示 164 次的问题，并确认微信开发者工具对 Trellis __pycache__ 的红色条目属于非阻断忽略提示；89 项单元测试和原生编译检查通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1357fe4` | (see git log) |
+| `0871511` | (see git log) |
+
+### Status
+
+[OK] **Completed**
