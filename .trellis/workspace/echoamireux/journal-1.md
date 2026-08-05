@@ -52,3 +52,25 @@ Committed the Trellis initialization baseline, documented project-specific nativ
 ### Status
 
 [OK] **Completed**
+
+
+## Session 3: 扩充高分子与胶黏研发基础
+
+**Date**: 2026-08-05
+**Task**: 扩充高分子与胶黏研发基础
+**Branch**: `dev`
+
+### Summary
+
+完成五个研发知识域与 22 篇 reviewed 文章，完善关联阅读、缓存迁移、公式边界和全量解析回归；88/88 单元测试、语法检查、差异检查及微信窄屏深浅主题验收通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d252302` | (see git log) |
+| `8df0e72` | (see git log) |
+
+### Status
+
+[OK] **Completed**
