@@ -1,0 +1,33 @@
+{
+  "id": "coating-engineer-professionalization",
+  "name": "coating-engineer-professionalization",
+  "title": "涂布工程助手专业化",
+  "description": "聚焦离线计算可信度与可扩展专业手册，按顺序交付公式修正、内容架构、研发知识、助剂体系、测试可靠性和本地自定义知识。",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P0",
+  "creator": "echoamireux",
+  "assignee": "echoamireux",
+  "createdAt": "2026-08-05",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "dev",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "08-05-correct-high-risk-calculations",
+    "08-05-handbook-content-foundation",
+    "08-05-expand-rd-fundamentals",
+    "08-05-expand-curing-antistatic-additives",
+    "08-05-expand-testing-reliability",
+    "08-05-local-custom-knowledge"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
