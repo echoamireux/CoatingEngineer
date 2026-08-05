@@ -1,54 +1,105 @@
-# Directory Structure
+# Frontend Directory Structure
 
-> How frontend code is organized in this project.
+## Application Layout
 
----
-
-## Overview
-
-<!--
-Document your project's frontend directory structure here.
-
-Questions to answer:
-- Where do components live?
-- How are features/modules organized?
-- Where are shared utilities?
-- How are assets organized?
--->
-
-(To be filled by the team)
-
----
-
-## Directory Layout
-
-```
-<!-- Replace with your actual structure -->
-src/
-├── ...
-└── ...
+```text
+app.js / app.json / app.wxss       # application lifecycle, page registry, globals
+pages/
+├── home/index.*                   # top-level menu and access gate
+├── coating/index.*                # coating/coil calculators
+├── fluid/index.*                  # fluid calculators
+├── cost/index.*                   # staged cost calculator
+├── history/index.*                # shared local history UI
+├── admin/index.*                  # CloudBase settings administration
+├── tools/converter/index.*        # nested utility page
+└── handbook/
+    ├── index.*                    # handbook search/categories
+    ├── category/index.*
+    ├── detail/index.*
+    ├── data/*.js                  # CommonJS content datasets
+    └── utils/offline-storage.js   # handbook-specific persistence
+components/<name>/                 # reusable native components
+behaviors/*.js                     # shared Page/Component behaviors
+utils/*.js                         # pure calculations and platform utilities
+styles/*.wxss                      # shared style modules
+images/                            # bitmap and SVG assets
+tests/unit.test.js                 # custom Node test suite
 ```
 
----
+`index.*` means the native four-file bundle:
 
-## Module Organization
+- `index.js`: `Page({...})` or `Component({...})` logic.
+- `index.wxml`: markup and event/data bindings.
+- `index.wxss`: bundle-local styles and shared imports.
+- `index.json`: component registration and page/component metadata.
 
-<!-- How should new features be organized? -->
+Some older shared components use descriptive filenames instead of `index.*`,
+for example `components/confirm-modal/confirm-modal.*` and
+`components/navigation-bar/navigation-bar.*`. Preserve the convention already
+used by the component being edited.
 
-(To be filled by the team)
+## Page Organization
 
----
+- Register every page route in `app.json`. Routes omit file extensions, such as
+  `pages/tools/converter/index`.
+- Keep feature-specific state, lifecycle methods, event handlers, and orchestration
+  in the page's JS file. Examples: `pages/coating/index.js`,
+  `pages/fluid/index.js`, and `pages/cost/index.js`.
+- Put static handbook datasets under `pages/handbook/data/` because they are
+  owned only by that feature. `pages/handbook/index.js`, `category/index.js`,
+  and `detail/index.js` load them with CommonJS `require`.
+- Put reusable calculation, validation, formatting, theme, cloud-call, and
+  history logic under `utils/`. `utils/cost-calc.js` and `utils/validator.js`
+  are pure enough for Node tests; `utils/common.js` also contains platform
+  wrappers.
+- Put stateful cross-page method reuse under `behaviors/`, not in a hypothetical
+  hooks directory.
 
-## Naming Conventions
+## Component Organization
 
-<!-- File and folder naming rules -->
+- Reusable UI lives under `components/` and is declared with `Component`.
+- A component JSON file contains `"component": true` and declares any nested
+  components in `usingComponents`.
+- Register globally reused components in `app.json` (`navigation-bar`,
+  `confirm-modal`) or page-locally in that page's JSON (`ui-card`,
+  `ui-form-field`, `ui-icon`).
+- Components are referenced by absolute Mini Program paths in registries, for
+  example `"ui-icon": "/components/ui-icon/index"`.
 
-(To be filled by the team)
+## Styles and Assets
 
----
+- Global theme tokens live in `app.wxss`.
+- Shared form/navigation/icon rules live in `styles/form.wxss`,
+  `styles/nav-header.wxss`, and `styles/icon.wxss`.
+- Page WXSS imports a shared file when needed, for example
+  `pages/handbook/detail/index.wxss` imports `styles/nav-header.wxss`.
+- Keep component styles beside the component. Use `images/` for application
+  assets and reference them with Mini Program paths.
 
-## Examples
+## Naming
 
-<!-- Link to well-organized modules as examples -->
+- Page and component directories are lowercase, generally kebab-case for
+  multiword components (`ui-form-field`, `coating-window-chart`).
+- Shared JS modules use kebab-case filenames (`cost-calc.js`,
+  `form-behavior.js`) and CommonJS exports.
+- Page state and handlers are mostly camelCase. Formula variables may retain
+  domain notation such as `pipe_Q`, `glue_rho_wet`, and `result_diameter` when
+  those names are already paired with WXML and history data.
+- WXML classes are kebab-case; `data-*` fields map UI events to page handlers.
 
-(To be filled by the team)
+## Common Mistakes
+
+- Adding only JS/WXML and forgetting the corresponding JSON registration.
+- Adding a page directory without adding its route to `app.json`.
+- Putting feature-only handbook data in global `utils/`.
+- Creating React-style `hooks/`, JSX, CSS modules, or a `src/` hierarchy that
+  the native runtime does not use.
+- Moving one file of a four-file bundle without updating registry paths and
+  imports.
+
+## Reference Bundles
+
+- `components/ui-form-field/index.*`: small property/event component.
+- `pages/coating/index.*`: page using shared UI components and behavior.
+- `pages/handbook/detail/index.*`: data-driven page with nested components.
+- `pages/tools/converter/index.*`: nested page path and reusable form controls.

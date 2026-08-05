@@ -1,38 +1,34 @@
 # Backend Development Guidelines
 
-> Best practices for backend development in this project.
+> Project-specific conventions for the WeChat CloudBase backend.
 
----
+## Scope
 
-## Overview
-
-This directory contains guidelines for backend development. Fill in each file with your project's specific conventions.
-
----
+The backend is a small set of independently deployed CloudBase functions under
+`cloudfunctions/`. There is no HTTP router, service layer, ORM, or migration
+framework. Client-to-cloud calls are normally wrapped by
+`utils/common.js#callCloudFunction`.
 
 ## Guidelines Index
 
 | Guide | Description | Status |
 |-------|-------------|--------|
-| [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
-| [Database Guidelines](./database-guidelines.md) | ORM patterns, queries, migrations | To fill |
-| [Error Handling](./error-handling.md) | Error types, handling strategies | To fill |
-| [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
-| [Logging Guidelines](./logging-guidelines.md) | Structured logging, log levels | To fill |
+| [Directory Structure](./directory-structure.md) | Cloud function layout and client/backend boundary | Complete |
+| [Database Guidelines](./database-guidelines.md) | CloudBase collections, queries, and schema evolution | Complete |
+| [Error Handling](./error-handling.md) | Function result contracts and transport failures | Complete |
+| [Quality Guidelines](./quality-guidelines.md) | Review and verification expectations | Complete |
+| [Logging Guidelines](./logging-guidelines.md) | Current `console`-based logging conventions | Complete |
 
----
+## Pre-Development Checklist
 
-## How to Fill These Guidelines
+Before changing backend behavior:
 
-For each guideline file:
+1. Read the guideline for the affected concern.
+2. Inspect the target function's `index.js`, `package.json`, and `config.json`.
+3. Search both the cloud function and its callers in `pages/` and `utils/`.
+4. Preserve the `{ success, message, data? }` contract expected by callers.
+5. Check collection names and document field names against all readers and writers.
+6. Keep real secrets in ignored local files and examples in tracked template files.
 
-1. Document your project's **actual conventions** (not ideals)
-2. Include **code examples** from your codebase
-3. List **forbidden patterns** and why
-4. Add **common mistakes** your team has made
-
-The goal is to help AI assistants and new team members understand how YOUR project works.
-
----
-
-**Language**: All documentation should be written in **English**.
+All documentation in this directory is written in English. User-facing strings
+remain Chinese where that matches the application.

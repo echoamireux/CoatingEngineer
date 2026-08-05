@@ -1,51 +1,79 @@
-# Error Handling
+# Backend Error Handling
 
-> How errors are handled in this project.
+## Function Result Contract
 
----
+Database-backed callable functions resolve expected outcomes as plain objects:
 
-## Overview
+```js
+{ success: true, message: '验证通过' }
+{ success: false, message: '口令错误' }
+{ success: true, data: { settings, currentAccessCode } }
+```
 
-<!--
-Document your project's error handling conventions here.
+Callers in `pages/home/index.js` and `pages/admin/index.js` inspect
+`res.result.success` and display `res.result.message` where appropriate. Keep
+the `success` boolean stable; add optional `data` only for successful payloads.
 
-Questions to answer:
-- What error types do you define?
-- How are errors propagated?
-- How are errors logged?
-- How are errors returned to clients?
--->
+## Validation and Domain Failures
 
-(To be filled by the team)
+- Reject missing input before database work. `verifyPasscode/index.js` returns
+  `请输入口令` when `code` is empty.
+- Authenticate administrator requests before dispatching `type` in
+  `updateSettings/index.js`.
+- Return a failure for unsupported commands rather than silently succeeding:
+  `updateSettings` returns `未知操作类型`.
+- Domain failures such as wrong or expired codes are normal resolved results,
+  not thrown exceptions.
 
----
+## SDK and Unexpected Failures
 
-## Error Types
+Wrap awaited database/OpenAPI operations in `try/catch` at the cloud-function
+boundary:
 
-<!-- Custom error classes/types -->
+```js
+try {
+  const result = await db.collection('access_codes').where({ code, enabled: true }).get()
+  // map result to the public contract
+} catch (err) {
+  console.error('验证过程出错:', err)
+  return { success: false, message: '服务异常，请稍后重试' }
+}
+```
 
-(To be filled by the team)
+`verifyPasscode` deliberately returns a generic service message.
+`updateSettings` currently appends `err.message` to `操作失败`; callers already
+expect that string contract. Do not expose stack traces or secret values.
 
----
+`customerService/index.js#sendMsg` is different because it is an event-driven
+best-effort reply helper: it catches and logs OpenAPI failures, while the entry
+point returns completion markers such as `finish_text`.
 
-## Error Handling Patterns
+## Client Transport Failures
 
-<!-- Try-catch patterns, error propagation -->
+`utils/common.js#callCloudFunction` rejects for no network, timeout, or SDK
+failure. It marks timeout errors with `err.isTimeout`. Page callers own UI
+cleanup and distinguish:
 
-(To be filled by the team)
+- `err.message.includes('网络')` for offline feedback.
+- `err.isTimeout` for timeout feedback.
+- all other exceptions as a generic service failure.
 
----
+See `pages/home/index.js#handleModalConfirm` and
+`pages/admin/index.js#callUpdateFunction` for the established pattern. Ensure
+every loading indicator is hidden on success, domain failure, and catch paths.
 
-## API Error Responses
+## Application-Level Safety Net
 
-<!-- Standard error response format -->
-
-(To be filled by the team)
-
----
+`app.js` logs global page errors and unhandled promise rejections. It shows a
+generic toast, with a specific network toast for `request:fail`. This is a last
+resort, not a replacement for local handling around user-triggered async work.
 
 ## Common Mistakes
 
-<!-- Error handling mistakes your team has made -->
-
-(To be filled by the team)
+- Throwing a normal validation failure and forcing the page into its transport
+  error branch.
+- Returning a shape without `success`, breaking all existing consumers.
+- Catching an SDK error without logging it or returning a failure result.
+- Showing UI from a cloud function or relying on `app.js` for expected errors.
+- Reading `res.result.data` before checking `res.result.success`.
+- Leaving `wx.showLoading` active after a rejected request.
