@@ -46,7 +46,7 @@
 
        <view class="form-col">
           <block wx:if="{{!isPowerLaw}}">
-             <ui-form-field label="有效粘度 η_eff" fieldName="viscosity" data-field="viscosity" value="{{viscosity}}" unit="cP" placeholder="0.0"
+             <ui-form-field label="动力黏度 μ" fieldName="viscosity" data-field="viscosity" value="{{viscosity}}" unit="cP" placeholder="0.0"
                 bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.viscosity}}" />
           </block>
           <block wx:else>
@@ -66,7 +66,8 @@
       </view>
     </block>
 
-    <text wx:if="{{!isPowerLaw}}" class="hint-text" style="text-align:left; margin-top:4rpx; display:block; font-size: 20rpx; color: var(--text-sub);">* 牛顿流体：稠度系数K = 有效粘度η_eff = 旋转粘度计读数，幂律指数n=1</text>
+    <text wx:if="{{!isPowerLaw}}" class="hint-text" style="text-align:left; margin-top:4rpx; display:block; font-size: 20rpx; color: var(--text-sub);">* 牛顿模式：输入同温度下的动力黏度 μ；仅在黏度不随剪切速率变化时，可采用旋转黏度计稳定读数。</text>
+    <text wx:else class="hint-text" style="text-align:left; margin-top:4rpx; display:block; font-size: 20rpx; color: var(--text-sub);">* 幂律模式：K、n 应由工艺剪切范围内的流动曲线拟合，不能用单点旋转黏度读数直接替代。</text>
   </ui-card>
 
   <!-- 工艺与几何参数 (Merged Card) -->
@@ -78,7 +79,7 @@
        <view class="input-row-with-actions" style="display:flex; align-items:flex-end; gap:12rpx;">
           <view style="flex:1">
              <!-- customStyle 用于覆盖组件内部的 margin-bottom -->
-             <ui-form-field customStyle="margin-bottom:0;" label="系统总流量 Q" fieldName="pipe_Q" data-field="pipe_Q" value="{{pipe_Q}}" unit="L/min" placeholder="0.0"
+             <ui-form-field customStyle="margin-bottom:0;" label="体积流量 Q" fieldName="pipe_Q" data-field="pipe_Q" value="{{pipe_Q}}" unit="L/min" placeholder="0.0"
                bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.pipe_Q}}" />
           </view>
           <!-- External Calc Button -->
@@ -105,7 +106,7 @@
          <ui-form-field label="管路高差 Δz" fieldName="pipe_dz" data-field="pipe_dz" value="{{pipe_dz}}" unit="m" placeholder="0.0"
             bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.pipe_dz}}" />
 
-         <ui-form-field label="管路损耗系数 ΣK" fieldName="pipe_K_loss" data-field="pipe_K_loss" value="{{pipe_K_loss}}" placeholder="0.0"
+         <ui-form-field label="局部损失系数 ΣK_L" fieldName="pipe_K_loss" data-field="pipe_K_loss" value="{{pipe_K_loss}}" placeholder="0.0"
             bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.pipe_K_loss}}">
             <view slot="right-icon" class="input-action" bindtap="openKModal" style="padding-left:12rpx; border-left:1px solid var(--border);">
                 <ui-icon name="list" size="32" color="var(--text-sub)" />
@@ -124,12 +125,13 @@
       <!-- Right Column: Slot -->
       <view class="split-col" style="padding: 12rpx;">
          <view class="subsection-title">涂布模头</view>
-         <ui-form-field label="垫片厚度 H" fieldName="slot_H" data-field="slot_H" value="{{slot_H}}" unit="µm" placeholder="0.0"
+         <ui-form-field label="完整间隙 H" fieldName="slot_H" data-field="slot_H" value="{{slot_H}}" unit="µm" placeholder="0.0"
            bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.slot_H}}" />
-         <ui-form-field label="涂布幅宽 W" fieldName="slot_W" data-field="slot_W" value="{{slot_W}}" unit="mm" placeholder="0.0"
+         <ui-form-field label="有效流道宽度 W" fieldName="slot_W" data-field="slot_W" value="{{slot_W}}" unit="mm" placeholder="0.0"
             bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.slot_W}}" />
            <ui-form-field label="模唇陆长 Ls" fieldName="slot_Ls" data-field="slot_Ls" value="{{slot_Ls}}" unit="mm" placeholder="0.0"
              bind:input="onInput" bind:focus="onInputFocus" bind:blur="onInputBlur" isError="{{errors.slot_Ls}}" />
+         <text class="hint-text geometry-hint">H 为上下壁面之间的完整流道间隙，W 为参与狭缝流动的有效宽度。</text>
 
          <!-- Slot Calc Button -->
          <view style="margin-top:auto; padding-top:12rpx;">
@@ -217,7 +219,7 @@
                 </view>
                 <!-- Re -->
                 <view class="res-row">
-                   <text class="res-label">雷诺数 Re</text>
+                   <text class="res-label">{{isPowerLaw ? '广义雷诺数 Re_g' : '雷诺数 Re'}}</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.p_re.s}}">
                          <text class="sci-base">{{result.p_re.b}}</text><text class="sci-times">×</text><text class="sci-base">10{{result.p_re.pSup}}</text>
@@ -227,7 +229,7 @@
                 </view>
                 <!-- Viscosity -->
                 <view class="res-row">
-                   <text class="res-label">有效粘度 η</text>
+                   <text class="res-label">{{isPowerLaw ? '壁面表观黏度' : '动力黏度 μ'}}</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.p_visc.s}}">
                          <text class="sci-base">{{result.p_visc.b}}</text><text class="sci-times">×</text>
@@ -239,7 +241,7 @@
                 </view>
                 <!-- Shear Rate -->
                 <view class="res-row">
-                   <text class="res-label">剪切速率 γ̇</text>
+                   <text class="res-label">壁面剪切速率</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.p_shear.s}}">
                          <text class="sci-base">{{result.p_shear.b}}</text><text class="sci-times">×</text>
@@ -273,7 +275,7 @@
                 </view>
                 <!-- Re -->
                 <view class="res-row">
-                   <text class="res-label">雷诺数 Re</text>
+                   <text class="res-label">表观 Re（筛查）</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.s_re.s}}">
                          <text class="sci-base">{{result.s_re.b}}</text><text class="sci-times">×</text>
@@ -284,7 +286,7 @@
                 </view>
                 <!-- Viscosity -->
                 <view class="res-row">
-                   <text class="res-label">有效粘度 η</text>
+                   <text class="res-label">{{isPowerLaw ? '壁面表观黏度' : '动力黏度 μ'}}</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.s_visc.s}}">
                          <text class="sci-base">{{result.s_visc.b}}</text><text class="sci-times">×</text>
@@ -296,7 +298,7 @@
                 </view>
                 <!-- Shear Rate -->
                 <view class="res-row">
-                   <text class="res-label">剪切速率 γ̇</text>
+                   <text class="res-label">壁面剪切速率</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.s_shear.s}}">
                          <text class="sci-base">{{result.s_shear.b}}</text><text class="sci-times">×</text>
@@ -334,7 +336,8 @@
                 </view>
                  <!-- Re -->
                 <view class="res-row">
-                   <text class="res-label">雷诺数 Re</text>
+                   <text wx:if="{{result.layoutMode === 'single-pipe'}}" class="res-label">{{isPowerLaw ? '广义雷诺数 Re_g' : '雷诺数 Re'}}</text>
+                   <text wx:else class="res-label">表观 Re（筛查）</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.layoutMode === 'single-pipe' ? result.p_re.s : result.s_re.s}}">
                          <text class="sci-base">{{result.layoutMode === 'single-pipe' ? result.p_re.b : result.s_re.b}}</text>
@@ -348,7 +351,7 @@
                 </view>
                  <!-- Viscosity -->
                 <view class="res-row">
-                   <text class="res-label">有效粘度 η</text>
+                   <text class="res-label">{{isPowerLaw ? '壁面表观黏度' : '动力黏度 μ'}}</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.layoutMode === 'single-pipe' ? result.p_visc.s : result.s_visc.s}}">
                          <text class="sci-base">{{result.layoutMode === 'single-pipe' ? result.p_visc.b : result.s_visc.b}}</text>
@@ -363,7 +366,7 @@
                 </view>
                  <!-- Shear -->
                 <view class="res-row">
-                   <text class="res-label">剪切速率 γ̇</text>
+                   <text class="res-label">壁面剪切速率</text>
                    <view class="res-val-group">
                       <block wx:if="{{result.layoutMode === 'single-pipe' ? result.p_shear.s : result.s_shear.s}}">
                          <text class="sci-base">{{result.layoutMode === 'single-pipe' ? result.p_shear.b : result.s_shear.b}}</text>
@@ -383,7 +386,7 @@
 
   </ui-card>
 
-  <!-- 计算原理说明弹窗 (Restored) -->
+  <!-- 计算原理说明弹窗 -->
   <view class="modal-mask center-modal" wx:if="{{showFormula}}">
     <view class="fm-card dark-theme-fix">
       <view class="fm-head">
@@ -392,29 +395,34 @@
       </view>
       <scroll-view scroll-y class="fm-scroll">
         <view class="f-box">
-          <view class="ft">1. 幂律模型 (Power Law)</view>
-          <view class="fm-row">τ_wall = K·(γ_wall)<text class="sup">n</text></view>
+          <view class="ft">1. 流变模型 (Rheology)</view>
+          <block wx:if="{{isPowerLaw}}">
+            <view class="fm-row">τ_wall = K·(γ_wall)<text class="sup">n</text></view>
+            <view class="fm-row">η_app,w = K·(γ_wall)<text class="sup">n-1</text></view>
+            <view class="formula-note">η_app,w 是当前几何壁面剪切速率下的表观黏度，只作为派生结果，不是可直接代入牛顿泊肃叶公式的全流道等效黏度。</view>
+          </block>
+          <block wx:else>
+            <view class="fm-row">τ_wall = μ·γ_wall</view>
+            <view class="fm-row">η_app,w = μ</view>
+            <view class="formula-note">牛顿模式假定动力黏度 μ 在当前温度和剪切范围内保持不变。</view>
+          </block>
           <view class="legend-grid">
-            <view><text>K</text> 稠度系数 (Pa·sⁿ)</view>
-            <view><text>n</text> 幂律指数 (无)</view>
+            <view wx:if="{{isPowerLaw}}"><text>K</text> 稠度系数 (Pa·sⁿ)</view>
+            <view wx:if="{{isPowerLaw}}"><text>n</text> 幂律指数 (无量纲)</view>
+            <view wx:else><text>μ</text> 动力黏度 (Pa·s)</view>
             <view><text>τ_wall</text> 壁面剪切应力 (Pa)</view>
-            <view><text>μ_app</text> 表观黏度 = τ_wall/γ_wall (仅用于筛查)</view>
+            <view><text>γ_wall</text> 壁面剪切速率 (s⁻¹)</view>
+            <view><text>η_app,w</text> 壁面表观黏度 (Pa·s)</view>
           </view>
         </view>
         <view class="f-box">
           <view class="ft">2. 圆管压降 (Pipe ΔP)</view>
-          <view class="fm-row"><text>ΔP = </text>
-            <view class="frac">
-              <view class="n">4·L·τ_wall</view>
-              <view class="d">D</view>
-            </view><text> + ρgΔz + ΣK·</text>
-            <view class="frac">
-              <view class="n">ρv²</view>
-              <view class="d">2</view>
-            </view>
-          </view>
-          <view class="fm-row-split">
-            <view class="fm-item"><text>γ_wall = </text>
+          <block wx:if="{{isPowerLaw}}">
+            <view class="fm-row formula-compact"><text>ΔP_f = </text>
+              <view class="frac">
+                <view class="n">4·L·K</view>
+                <view class="d">D</view>
+              </view><text> · [</text>
               <view class="frac">
                 <view class="n">3n+1</view>
                 <view class="d">4n</view>
@@ -422,15 +430,56 @@
               <view class="frac">
                 <view class="n">32·Q</view>
                 <view class="d">π·D³</view>
+              </view><text>]</text><text class="sup">n</text>
+            </view>
+          </block>
+          <block wx:else>
+            <view class="fm-row"><text>ΔP_f = </text>
+              <view class="frac">
+                <view class="n">128·μ·L·Q</view>
+                <view class="d">π·D⁴</view>
               </view>
             </view>
-            <view class="fm-item"><text>v = </text>
-              <view class="frac">
-                <view class="n">4·Q</view>
-                <view class="d">π·D²</view>
-              </view>
+          </block>
+          <view class="fm-row formula-compact"><text>ΔP = ΔP_f + ρgΔz + ΣK_L·</text>
+            <view class="frac">
+              <view class="n">ρv²</view>
+              <view class="d">2</view>
             </view>
           </view>
+          <view class="fm-row formula-compact"><text>γ_wall = </text>
+            <block wx:if="{{isPowerLaw}}">
+              <view class="frac">
+                <view class="n">3n+1</view>
+                <view class="d">4n</view>
+              </view><text> · </text>
+            </block>
+            <view class="frac">
+              <view class="n">32·Q</view>
+              <view class="d">π·D³</view>
+            </view><text>，v = </text>
+            <view class="frac">
+              <view class="n">4·Q</view>
+              <view class="d">π·D²</view>
+            </view>
+          </view>
+          <block wx:if="{{isPowerLaw}}">
+            <view class="fm-row formula-compact"><text>Cp = </text>
+              <view class="frac">
+                <view class="n">3n+1</view>
+                <view class="d">4n</view>
+              </view>
+            </view>
+            <view class="fm-row formula-compact"><text>Re_g = </text>
+              <view class="frac">
+                <view class="n">ρ·v^(2-n)·D^n</view>
+                <view class="d">K·8^(n-1)·Cp^n</view>
+              </view>
+            </view>
+          </block>
+          <block wx:else>
+            <view class="fm-row"><text>Re = ρ·v·D / μ</text></view>
+          </block>
           <view class="legend-grid">
             <view><text>D</text> 管道内径 (m)</view>
             <view><text>L</text> 管道长度 (m)</view>
@@ -438,18 +487,19 @@
             <view><text>v</text> 流速 (m/s)</view>
             <view><text>ρ</text> 湿胶密度 (kg/m³)</view>
             <view><text>Δz</text> 高程差 (m)</view>
+            <view><text>ΣK_L</text> 局部损失系数合计</view>
+            <view wx:if="{{isPowerLaw}}"><text>Cp</text> 圆管剪切速率修正因子</view>
           </view>
+          <view class="formula-note">幂律圆管的 Re_g 使用 Metzner-Reed 定义；Re 或 Re_g ≤ 2100 是本工具的层流发布边界，不替代入口、脉动、壁面滑移和黏弹性评估。</view>
         </view>
         <view class="f-box">
           <view class="ft">3. 狭缝压降 (Slot ΔP)</view>
-          <view class="fm-row"><text>ΔP = </text>
-            <view class="frac">
-              <view class="n">2·Ls·τ_wall</view>
-              <view class="d">H</view>
-            </view>
-          </view>
-          <view class="fm-row-split">
-            <view class="fm-item"><text>γ_wall = </text>
+          <block wx:if="{{isPowerLaw}}">
+            <view class="fm-row formula-compact"><text>ΔP = </text>
+              <view class="frac">
+                <view class="n">2·Ls·K</view>
+                <view class="d">H</view>
+              </view><text> · [</text>
               <view class="frac">
                 <view class="n">2n+1</view>
                 <view class="d">3n</view>
@@ -457,22 +507,47 @@
               <view class="frac">
                 <view class="n">6·Q</view>
                 <view class="d">W·H²</view>
+              </view><text>]</text><text class="sup">n</text>
+            </view>
+          </block>
+          <block wx:else>
+            <view class="fm-row"><text>ΔP = </text>
+              <view class="frac">
+                <view class="n">12·μ·Ls·Q</view>
+                <view class="d">W·H³</view>
               </view>
             </view>
-            <view class="fm-item"><text>v = </text>
+          </block>
+          <view class="fm-row formula-compact"><text>γ_wall = </text>
+            <block wx:if="{{isPowerLaw}}">
               <view class="frac">
-                <view class="n">Q</view>
-                <view class="d">W·H</view>
-              </view>
+                <view class="n">2n+1</view>
+                <view class="d">3n</view>
+              </view><text> · </text>
+            </block>
+            <view class="frac">
+              <view class="n">6·Q</view>
+              <view class="d">W·H²</view>
+            </view><text>，v = </text>
+            <view class="frac">
+              <view class="n">Q</view>
+              <view class="d">W·H</view>
+            </view>
+          </view>
+          <view class="fm-row formula-compact"><text>Re_app = ρ·v·Dh / η_app,w，Dh = </text>
+            <view class="frac">
+              <view class="n">2·W·H</view>
+              <view class="d">W+H</view>
             </view>
           </view>
           <view class="legend-grid">
             <view><text>Ls</text> 模唇陆长 (m)</view>
-            <view><text>H</text> 垫片厚度 (m)</view>
-            <view><text>W</text> 涂布幅宽 (m)</view>
+            <view><text>H</text> 完整流道间隙 (m)</view>
+            <view><text>W</text> 有效流道宽度 (m)</view>
             <view><text>v</text> 流速 (m/s)</view>
+            <view><text>Dh</text> 水力直径 (m)</view>
           </view>
-          <view class="formula-note">狭缝使用完整间隙 H 的宽缝近似，要求 W/H ≥ 10；表观 Re 仅作层流筛查，Re ≤ 2100 也不替代完整流变和入口评估。</view>
+          <view class="formula-note">狭缝采用完整间隙 H 的宽缝近似，要求 W/H ≥ 10；Re_app 仅作惯性和层流范围筛查，不是非牛顿狭缝的普适转捩判据。</view>
         </view>
       </scroll-view>
     </view>

@@ -547,7 +547,12 @@ Page({
       { k: '【输入】密度ρ', v: d.rho_wet + ' g/cm³' }
     ];
     if (d.pipe_D) displayData.push({ k: '【输入】管径D', v: d.pipe_D + ' mm' });
-    if (d.slot_H) displayData.push({ k: '【输入】模头H', v: d.slot_H + ' μm' });
+    if (d.isPowerLaw) {
+      displayData.push({ k: '【输入】幂律参数', v: `K=${d.K_val} Pa·sⁿ，n=${d.n_val}` });
+    } else {
+      displayData.push({ k: '【输入】动力黏度μ', v: d.viscosity + ' cP' });
+    }
+    if (d.slot_H) displayData.push({ k: '【输入】完整间隙H', v: d.slot_H + ' μm' });
     if (r.p_model) displayData.push({ k: '【模型】管路', v: `${r.p_model} / ${r.p_regime}` });
     if (r.s_model) displayData.push({ k: '【模型】狭缝', v: `${r.s_model} / ${r.s_regime}` });
 
@@ -587,7 +592,7 @@ Page({
       if (!d.pipe_D) { err.pipe_D = true; missingP.push('D'); }
       if (!d.pipe_L) { err.pipe_L = true; missingP.push('L'); }
       if (d.pipe_dz === '') { err.pipe_dz = true; missingP.push('Δz'); }
-      if (d.pipe_K_loss === '') { err.pipe_K_loss = true; missingP.push('ΣK'); }
+      if (d.pipe_K_loss === '') { err.pipe_K_loss = true; missingP.push('ΣK_L'); }
     }
 
     if (mode === 'slot' || mode === 'total') {

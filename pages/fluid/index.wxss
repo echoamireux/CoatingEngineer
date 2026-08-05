@@ -220,6 +220,12 @@ page {
   line-height: 1.4;
 }
 
+.geometry-hint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+}
+
 /* Result Card Styles - Professional Table */
 /* .res-action-bar removed */
 
@@ -716,6 +722,11 @@ page {
   justify-content: center;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.fm-row.formula-compact {
+  font-size: 26rpx;
+  line-height: 1.55;
 }
 
 /* Split Row for formulas */
