@@ -37,10 +37,11 @@ declared property names.
 - Use `utils/validator.js` for shared rules:
   `validateRequired`, `validatePercentage`, `validatePositive`, and
   `hasRangeError`.
-- Validation functions accept an error-map object and write either `true` for a
-  missing/invalid value or `'range'` for an out-of-range percentage. WXML uses
-  those keys for error classes; cost calculation uses `hasRangeError` to choose
-  the toast.
+- Page-level validation functions accept an error-map object and write either
+  `true` for a missing/invalid value or `'range'` for an out-of-range
+  percentage. WXML uses those keys for error classes. Pure cost calculations
+  return structured `errorCode` values, and the cost page maps those codes to
+  field errors and user-facing toasts.
 - Some domain forms have page-specific validation because their valid fields
   depend on the selected model or calculation mode. `pages/coating/index.js`
   validates composite layers and glue modes; `pages/fluid/index.js` builds

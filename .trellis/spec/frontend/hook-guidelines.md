@@ -27,18 +27,18 @@ module.exports = Behavior({
 })
 ```
 
-Attach them through the `behaviors` array of a page. `pages/coating/index.js`
-and `pages/fluid/index.js` include `formBehavior`; `pages/cost/index.js`
-includes both `costCalcBehavior` and `formBehavior`.
+Attach them through the `behaviors` array of a page. `pages/coating/index.js`,
+`pages/fluid/index.js`, and `pages/cost/index.js` include `formBehavior`.
 
 ## What Belongs in a Behavior
 
 - Stateful interaction methods repeated by multiple pages, such as focus and
   error-map management in `behaviors/form-behavior.js`.
-- A coherent set of page methods that depends on a known host data shape, such
-  as staged cost calculation in `behaviors/cost-calc-behavior.js`, which expects
-  `this.data.stages`, `taxMode`, `vatRate`, and `errors`.
 - Behavior-owned default data only when every host should receive that shape.
+
+Cost calculation is intentionally page-orchestrated through the pure functions
+in `utils/cost-calc.js`; do not reintroduce a cost-calculation Behavior with a
+second formula path.
 
 Document implicit host requirements in the behavior or preserve the existing
 method/data names so consumers remain compatible.
