@@ -1,5 +1,11 @@
-const { initTheme, formatNumberObj, formatTime, debounce } = require('../../utils/common')
+const { initTheme, formatNumberObj, debounce } = require('../../utils/common')
 const { saveHistory, deleteHistory } = require('../../utils/history')
+const {
+  ERROR_CODES,
+  FLUID_MODELS,
+  calculateCircularPipe,
+  calculateSlot
+} = require('../../utils/fluid-calc')
 const formBehavior = require('../../behaviors/form-behavior')
 
 Page({
@@ -131,67 +137,8 @@ Page({
 
   // ★★★ 静默计算（不弹Toast） ★★★
   _runMathSilent(mode) {
-    const d = this.data;
-    const rho = parseFloat(d.rho_wet) * 1000;
-    let K = 0, n = 1;
-    if (d.isPowerLaw) { K = parseFloat(d.K_val); n = parseFloat(d.n_val); }
-    else { K = parseFloat(d.viscosity) / 1000; n = 1; }
-    const Q = parseFloat(d.pipe_Q) / 60000;
-
-    if (n <= 0 || K <= 0 || !isFinite(rho) || !isFinite(Q)) return;
-
-    let p_dp = 0, p_re = 0, p_visc = 0, p_shear = 0, p_turb = false;
-    let s_dp = 0, s_re = 0, s_visc = 0, s_shear = 0, s_turb = false;
-
-    if (mode === 'pipe') {
-      const D = parseFloat(d.pipe_D) / 1000;
-      const L = parseFloat(d.pipe_L);
-      const dz = parseFloat(d.pipe_dz);
-      const Kl = parseFloat(d.pipe_K_loss);
-      if (D <= 0) return;
-      const factor = (3 * n + 1) / (4 * n);
-      const shear = factor * (32 * Q) / (Math.PI * Math.pow(D, 3));
-      const mu_eff = shear > 0 ? K * Math.pow(shear, n - 1) : K;
-      if (mu_eff <= 0 || !isFinite(mu_eff)) return;
-      const v = Q / (Math.PI * Math.pow(D / 2, 2));
-      const re = (rho * v * D) / mu_eff;
-      const dp = (128 * mu_eff * L * Q) / (Math.PI * Math.pow(D, 4)) + rho * 9.81 * dz + Kl * 0.5 * rho * v * v;
-      p_dp = dp / 1000; p_re = re; p_visc = mu_eff * 1000; p_shear = shear; p_turb = re > 2300;
-    }
-
-    if (mode === 'slot') {
-      const W = parseFloat(d.slot_W) / 1000;
-      const H = parseFloat(d.slot_H) / 1e6;
-      const Ls = parseFloat(d.slot_Ls) / 1000;
-      if (W <= 0 || H <= 0) return;
-      const factor = (2 * n + 1) / (3 * n);
-      const shear = factor * (6 * Q) / (W * H * H);
-      const mu_eff = shear > 0 ? K * Math.pow(shear, n - 1) : K;
-      if (mu_eff <= 0 || !isFinite(mu_eff)) return;
-      const v = Q / (W * H);
-      const re = (rho * v * (2 * H)) / mu_eff;
-      const dp = (12 * mu_eff * Ls * Q) / (W * Math.pow(H, 3));
-      s_dp = dp / 1000; s_re = re; s_visc = mu_eff * 1000; s_shear = shear; s_turb = re > 2300;
-    }
-
-    // 保留之前的另一个分项结果
-    const prevResult = this.data.result || {};
-    const newResult = {
-      hasResult: true,
-      layoutMode: 'dual',
-      total_dp: this.fmt((mode === 'pipe' ? p_dp : (prevResult.p_dp?.b !== '-' ? parseFloat(prevResult.p_dp.b) * Math.pow(10, prevResult.p_dp.p || 0) : 0)) + (mode === 'slot' ? s_dp : (prevResult.s_dp?.b !== '-' ? parseFloat(prevResult.s_dp.b) * Math.pow(10, prevResult.s_dp.p || 0) : 0))),
-      p_dp: mode === 'pipe' ? this.fmt(p_dp) : (prevResult.p_dp || { b: '-', p: 0, s: false }),
-      p_re: mode === 'pipe' ? this.fmt(p_re) : (prevResult.p_re || '-'),
-      p_visc: mode === 'pipe' ? this.fmt(p_visc) : (prevResult.p_visc || { b: '-', p: 0, s: false }),
-      p_shear: mode === 'pipe' ? this.fmt(p_shear) : (prevResult.p_shear || { b: '-', p: 0, s: false }),
-      p_turb: mode === 'pipe' ? p_turb : (prevResult.p_turb || false),
-      s_dp: mode === 'slot' ? this.fmt(s_dp) : (prevResult.s_dp || { b: '-', p: 0, s: false }),
-      s_re: mode === 'slot' ? this.fmt(s_re) : (prevResult.s_re || '-'),
-      s_visc: mode === 'slot' ? this.fmt(s_visc) : (prevResult.s_visc || { b: '-', p: 0, s: false }),
-      s_shear: mode === 'slot' ? this.fmt(s_shear) : (prevResult.s_shear || { b: '-', p: 0, s: false }),
-      s_turb: mode === 'slot' ? s_turb : (prevResult.s_turb || false)
-    };
-    this.setData({ result: newResult });
+    const calculations = this._calculateFluid(mode);
+    this._publishFluidCalculations(mode, calculations, true);
   },
 
   onInputFocus(e) {
@@ -206,6 +153,181 @@ Page({
 
   fmt(num) {
     return formatNumberObj(num);
+  },
+
+  _getFluidBaseInput() {
+    const d = this.data;
+    const rheology = d.isPowerLaw
+      ? {
+          model: FLUID_MODELS.POWER_LAW,
+          consistency: parseFloat(d.K_val),
+          flowBehaviorIndex: parseFloat(d.n_val)
+        }
+      : {
+          model: FLUID_MODELS.NEWTONIAN,
+          mu: parseFloat(d.viscosity) / 1000
+        };
+
+    return Object.assign({
+      rho: parseFloat(d.rho_wet) * 1000,
+      flowRate: parseFloat(d.pipe_Q) / 60000
+    }, rheology);
+  },
+
+  _calculateFluid(mode) {
+    const d = this.data;
+    const baseInput = this._getFluidBaseInput();
+    const calculations = {};
+
+    if (mode === 'pipe' || mode === 'total') {
+      calculations.pipe = calculateCircularPipe(Object.assign({}, baseInput, {
+        diameter: parseFloat(d.pipe_D) / 1000,
+        length: parseFloat(d.pipe_L),
+        elevation: parseFloat(d.pipe_dz),
+        lossCoefficient: parseFloat(d.pipe_K_loss)
+      }));
+    }
+
+    if (mode === 'slot' || mode === 'total') {
+      calculations.slot = calculateSlot(Object.assign({}, baseInput, {
+        width: parseFloat(d.slot_W) / 1000,
+        gap: parseFloat(d.slot_H) / 1e6,
+        length: parseFloat(d.slot_Ls) / 1000
+      }));
+    }
+
+    return calculations;
+  },
+
+  _readFormattedNumber(value) {
+    if (!value || typeof value !== 'object' || value.b === '-') return null;
+    const base = parseFloat(value.b);
+    const exponent = Number.isFinite(value.p) ? value.p : 0;
+    const parsed = base * Math.pow(10, exponent);
+    return Number.isFinite(parsed) ? parsed : null;
+  },
+
+  _getPreviousFluidPart(prefix) {
+    const result = this.data.result || {};
+    if (result[`${prefix}_ok`] === false || result[`${prefix}_turb`]) return null;
+
+    const storedRaw = result[`${prefix}_dp_raw`];
+    const pressureKPa = Number.isFinite(storedRaw)
+      ? storedRaw
+      : this._readFormattedNumber(result[`${prefix}_dp`]);
+    if (!Number.isFinite(pressureKPa)) return null;
+
+    return {
+      pressureKPa,
+      dp: result[`${prefix}_dp`],
+      re: result[`${prefix}_re`],
+      viscosity: result[`${prefix}_visc`],
+      shear: result[`${prefix}_shear`],
+      model: result[`${prefix}_model`] || null,
+      regime: result[`${prefix}_regime`] || 'laminar',
+      pressureTerms: result[`${prefix}_pressure_pa`] || null
+    };
+  },
+
+  _toFluidPart(calculation) {
+    if (!calculation || !calculation.ok) return null;
+    const pressureKPa = calculation.value / 1000;
+    return {
+      pressureKPa,
+      dp: this.fmt(pressureKPa),
+      re: this.fmt(calculation.reynolds),
+      viscosity: this.fmt(calculation.apparentViscosity * 1000),
+      shear: this.fmt(calculation.shearRate),
+      model: calculation.model,
+      regime: calculation.regime,
+      pressureTerms: calculation.pressure
+    };
+  },
+
+  _failureDiagnostic(calculation) {
+    if (!calculation || calculation.ok) return null;
+    return {
+      errorCode: calculation.errorCode,
+      reason: calculation.reason,
+      velocity: Number.isFinite(calculation.velocity) ? calculation.velocity : null,
+      reynolds: Number.isFinite(calculation.reynolds) ? calculation.reynolds : null,
+      aspectRatio: Number.isFinite(calculation.aspectRatio) ? calculation.aspectRatio : null
+    };
+  },
+
+  _composeFluidResult(pipePart, slotPart, failures) {
+    const empty = this.fmt(NaN);
+    const hasPipe = !!pipePart;
+    const hasSlot = !!slotPart;
+    const hasResult = hasPipe || hasSlot;
+    let layoutMode = '';
+    if (hasPipe && hasSlot) layoutMode = 'dual';
+    else if (hasPipe) layoutMode = 'single-pipe';
+    else if (hasSlot) layoutMode = 'single-slot';
+
+    const pipePressure = hasPipe ? pipePart.pressureKPa : 0;
+    const slotPressure = hasSlot ? slotPart.pressureKPa : 0;
+    return {
+      hasResult,
+      layoutMode,
+      total_dp: hasResult ? this.fmt(pipePressure + slotPressure) : empty,
+      p_dp: hasPipe ? pipePart.dp : empty,
+      p_re: hasPipe ? pipePart.re : empty,
+      p_visc: hasPipe ? pipePart.viscosity : empty,
+      p_shear: hasPipe ? pipePart.shear : empty,
+      p_turb: false,
+      p_ok: hasPipe,
+      p_dp_raw: hasPipe ? pipePart.pressureKPa : null,
+      p_model: hasPipe ? pipePart.model : null,
+      p_regime: hasPipe ? pipePart.regime : null,
+      p_pressure_pa: hasPipe ? pipePart.pressureTerms : null,
+      p_failure: failures.pipe || null,
+      s_dp: hasSlot ? slotPart.dp : empty,
+      s_re: hasSlot ? slotPart.re : empty,
+      s_visc: hasSlot ? slotPart.viscosity : empty,
+      s_shear: hasSlot ? slotPart.shear : empty,
+      s_turb: false,
+      s_ok: hasSlot,
+      s_dp_raw: hasSlot ? slotPart.pressureKPa : null,
+      s_model: hasSlot ? slotPart.model : null,
+      s_regime: hasSlot ? slotPart.regime : null,
+      s_pressure_pa: hasSlot ? slotPart.pressureTerms : null,
+      s_failure: failures.slot || null
+    };
+  },
+
+  _publishFluidCalculations(mode, calculations, preserveOther) {
+    let pipePart = preserveOther && mode === 'slot' ? this._getPreviousFluidPart('p') : null;
+    let slotPart = preserveOther && mode === 'pipe' ? this._getPreviousFluidPart('s') : null;
+    const failures = { pipe: null, slot: null };
+
+    if (calculations.pipe) {
+      pipePart = this._toFluidPart(calculations.pipe);
+      failures.pipe = this._failureDiagnostic(calculations.pipe);
+    }
+    if (calculations.slot) {
+      slotPart = this._toFluidPart(calculations.slot);
+      failures.slot = this._failureDiagnostic(calculations.slot);
+    }
+
+    const failure = failures.pipe || failures.slot;
+    if (mode === 'total' && failure) {
+      pipePart = null;
+      slotPart = null;
+    }
+
+    this.setData({
+      result: this._composeFluidResult(pipePart, slotPart, failures),
+      pipeMissingText: '',
+      slotMissingText: ''
+    });
+    return failure;
+  },
+
+  _getFluidFailureMessage(failure) {
+    if (failure.errorCode === ERROR_CODES.MODEL_OUT_OF_RANGE) return '超出层流适用范围';
+    if (failure.errorCode === ERROR_CODES.NUMERIC_ERROR) return '计算数值异常';
+    return '输入参数无效';
   },
 
   // 🔥 核心：确保使用的是自定义弹窗，避免白色背景 🔥
@@ -436,89 +558,12 @@ Page({
   },
 
   runMath(mode) {
-    const d = this.data;
-    const rho = parseFloat(d.rho_wet) * 1000;
-    let K = 0, n = 1;
-    if (d.isPowerLaw) { K = parseFloat(d.K_val); n = parseFloat(d.n_val); }
-    else { K = parseFloat(d.viscosity) / 1000; n = 1; }
-    const Q = parseFloat(d.pipe_Q) / 60000;
-
-    // 全局除零保护
-    if (n <= 0 || K <= 0) {
-      wx.showToast({ title: '流变参数需>0', icon: 'none' });
+    const calculations = this._calculateFluid(mode);
+    const failure = this._publishFluidCalculations(mode, calculations, false);
+    if (failure) {
+      wx.showToast({ title: this._getFluidFailureMessage(failure), icon: 'none' });
       return;
     }
-
-    let p_dp = 0, p_re = 0, p_visc = 0, p_shear = 0, p_turb = false;
-    if (mode === 'pipe' || mode === 'total') {
-      const D = parseFloat(d.pipe_D) / 1000;
-      const L = parseFloat(d.pipe_L);
-      const dz = parseFloat(d.pipe_dz);
-      const Kl = parseFloat(d.pipe_K_loss);
-
-      // 管径除零保护
-      if (D <= 0) {
-        wx.showToast({ title: '管径必须大于0', icon: 'none' });
-        return;
-      }
-
-      const factor = (3 * n + 1) / (4 * n);
-      const shear = factor * (32 * Q) / (Math.PI * Math.pow(D, 3));
-
-      // 剪切率保护（避免 mu_eff 计算异常）
-      const mu_eff = shear > 0 ? K * Math.pow(shear, n - 1) : K;
-      if (mu_eff <= 0 || !isFinite(mu_eff)) {
-        wx.showToast({ title: '有效粘度计算异常', icon: 'none' });
-        return;
-      }
-
-      const v = Q / (Math.PI * Math.pow(D / 2, 2));
-      const re = (rho * v * D) / mu_eff;
-      const dp = (128 * mu_eff * L * Q) / (Math.PI * Math.pow(D, 4)) + rho * 9.81 * dz + Kl * 0.5 * rho * v * v;
-      p_dp = dp / 1000; p_re = re; p_visc = mu_eff * 1000; p_shear = shear; p_turb = re > 2300;
-    }
-
-    let s_dp = 0, s_re = 0, s_visc = 0, s_shear = 0, s_turb = false;
-    if (mode === 'slot' || mode === 'total') {
-      const W = parseFloat(d.slot_W) / 1000;
-      const H = parseFloat(d.slot_H) / 1e6;
-      const Ls = parseFloat(d.slot_Ls) / 1000;
-
-      // 模头尺寸除零保护
-      if (W <= 0 || H <= 0) {
-        wx.showToast({ title: '模头宽度/间隙须>0', icon: 'none' });
-        return;
-      }
-
-      const factor = (2 * n + 1) / (3 * n);
-      const shear = factor * (6 * Q) / (W * H * H);
-
-      // 剪切率保护
-      const mu_eff = shear > 0 ? K * Math.pow(shear, n - 1) : K;
-      if (mu_eff <= 0 || !isFinite(mu_eff)) {
-        wx.showToast({ title: '有效粘度计算异常', icon: 'none' });
-        return;
-      }
-
-      const v = Q / (W * H);
-      const re = (rho * v * (2 * H)) / mu_eff;
-      const dp = (12 * mu_eff * Ls * Q) / (W * Math.pow(H, 3));
-      s_dp = dp / 1000; s_re = re; s_visc = mu_eff * 1000; s_shear = shear; s_turb = re > 2300;
-    }
-
-    let layout = 'dual';
-    if (mode === 'pipe') layout = 'single-pipe';
-    if (mode === 'slot') layout = 'single-slot';
-
-    this.setData({
-      result: {
-        hasResult: true, layoutMode: layout,
-        total_dp: this.fmt(p_dp + s_dp),
-        p_dp: this.fmt(p_dp), p_re: this.fmt(p_re), p_visc: this.fmt(p_visc), p_shear: this.fmt(p_shear), p_turb: p_turb,
-        s_dp: this.fmt(s_dp), s_re: this.fmt(s_re), s_visc: this.fmt(s_visc), s_shear: this.fmt(s_shear), s_turb: s_turb
-      },
-      pipeMissingText: '', slotMissingText: ''
-    });
 
     let tip = '计算完成';
     if (mode === 'pipe') tip = '已计算管道压降';

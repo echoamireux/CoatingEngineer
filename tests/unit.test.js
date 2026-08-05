@@ -4,8 +4,9 @@
  * ============================================================
  * 测试覆盖范围:
  * 1. utils/common.js - formatNumber 系列
- * 2. utils/cost-calc.js - 成本计算函数
- * 3. utils/validator.js - 校验函数
+ * 2. utils/fluid-calc.js - 流体压降计算函数
+ * 3. utils/cost-calc.js - 成本计算函数
+ * 4. utils/validator.js - 校验函数
  * ============================================================
  * 运行方式: 在微信开发者工具控制台执行 require('/tests/unit.test.js')
  */
@@ -14,6 +15,11 @@
 const fs = require('fs')
 const path = require('path')
 const { formatNumber, formatNumberObj, debounce, parseNumber } = require('../utils/common')
+const {
+  ERROR_CODES: FLUID_ERROR_CODES,
+  calculateCircularPipe,
+  calculateSlot
+} = require('../utils/fluid-calc')
 const { calcGlueCost, calcFilmCost, calcProcessCost, applyYield, getTaxFactor } = require('../utils/cost-calc')
 const { isEmpty, validateRequired, validatePercentage, validatePositive } = require('../utils/validator')
 const {
@@ -153,7 +159,268 @@ test('parseNumber 科学计数法字符串', () => {
 })
 
 // ============================================================
-// 2. cost-calc.js 测试
+// 2. fluid-calc.js 测试
+// ============================================================
+console.log('\n📁 Testing utils/fluid-calc.js')
+
+const newtonianPipeInput = {
+  rho: 1000,
+  flowRate: 1e-5,
+  diameter: 0.02,
+  length: 2,
+  elevation: 1,
+  lossCoefficient: 2,
+  model: 'newtonian',
+  mu: 0.1
+}
+
+const newtonianSlotInput = {
+  rho: 1000,
+  flowRate: 1e-7,
+  width: 0.1,
+  gap: 0.001,
+  length: 0.05,
+  model: 'newtonian',
+  mu: 0.1
+}
+
+test('圆管牛顿层流应匹配手算压力分项基准', () => {
+  const result = calculateCircularPipe(newtonianPipeInput)
+  expect(result.ok).toBeTruthy()
+  expect(result.unit).toBe('Pa')
+  expect(result.velocity).toBeCloseTo(0.0318309886, 8)
+  expect(result.shearRate).toBeCloseTo(12.7323954474, 8)
+  expect(result.reynolds).toBeCloseTo(6.3661977237, 8)
+  expect(result.pressure.major).toBeCloseTo(509.2958178941, 8)
+  expect(result.pressure.gravity).toBeCloseTo(9810, 8)
+  expect(result.pressure.local).toBeCloseTo(1.0132118364, 8)
+  expect(result.value).toBeCloseTo(10320.3090297305, 8)
+})
+
+test('圆管幂律层流应按壁面剪切应力直接求压降', () => {
+  const result = calculateCircularPipe(Object.assign({}, newtonianPipeInput, {
+    model: 'power-law',
+    consistency: 1.2,
+    flowBehaviorIndex: 0.6,
+    mu: undefined
+  }))
+  expect(result.ok).toBeTruthy()
+  expect(result.reynoldsDefinition).toBe('metzner-reed')
+  expect(result.shearRate).toBeCloseTo(14.8544613552, 8)
+  expect(result.shearStress).toBeCloseTo(6.0575274523, 8)
+  expect(result.apparentViscosity).toBeCloseTo(0.4077917945, 8)
+  expect(result.reynolds).toBeCloseTo(1.3381193491, 8)
+  expect(result.pressure.major).toBeCloseTo(2423.0109809167, 8)
+  expect(result.value).toBeCloseTo(12234.0241927531, 8)
+})
+
+test('狭缝牛顿层流应匹配全间隙平行板基准', () => {
+  const result = calculateSlot(newtonianSlotInput)
+  expect(result.ok).toBeTruthy()
+  expect(result.velocity).toBeCloseTo(0.001, 8)
+  expect(result.shearRate).toBeCloseTo(6, 8)
+  expect(result.shearStress).toBeCloseTo(0.6, 8)
+  expect(result.hydraulicDiameter).toBeCloseTo(0.001980198, 8)
+  expect(result.reynolds).toBeCloseTo(0.0198019802, 8)
+  expect(result.value).toBeCloseTo(60, 8)
+})
+
+test('狭缝幂律层流应匹配剪切修正基准', () => {
+  const result = calculateSlot(Object.assign({}, newtonianSlotInput, {
+    model: 'power-law',
+    consistency: 0.2,
+    flowBehaviorIndex: 0.5,
+    mu: undefined
+  }))
+  expect(result.ok).toBeTruthy()
+  expect(result.shearRate).toBeCloseTo(8, 8)
+  expect(result.shearStress).toBeCloseTo(0.5656854249, 8)
+  expect(result.apparentViscosity).toBeCloseTo(0.0707106781, 8)
+  expect(result.reynolds).toBeCloseTo(0.028004229, 8)
+  expect(result.value).toBeCloseTo(56.5685424949, 8)
+})
+
+test('幂律 n=1 时圆管结果应退化为牛顿结果', () => {
+  const newtonian = calculateCircularPipe(newtonianPipeInput)
+  const powerLaw = calculateCircularPipe(Object.assign({}, newtonianPipeInput, {
+    model: 'power-law',
+    consistency: newtonianPipeInput.mu,
+    flowBehaviorIndex: 1,
+    mu: undefined
+  }))
+  expect(powerLaw.ok).toBeTruthy()
+  expect(powerLaw.shearRate).toBeCloseTo(newtonian.shearRate, 10)
+  expect(powerLaw.reynolds).toBeCloseTo(newtonian.reynolds, 10)
+  expect(powerLaw.value).toBeCloseTo(newtonian.value, 10)
+})
+
+test('幂律 n=1 时狭缝结果应退化为牛顿结果', () => {
+  const newtonian = calculateSlot(newtonianSlotInput)
+  const powerLaw = calculateSlot(Object.assign({}, newtonianSlotInput, {
+    model: 'power-law',
+    consistency: newtonianSlotInput.mu,
+    flowBehaviorIndex: 1,
+    mu: undefined
+  }))
+  expect(powerLaw.ok).toBeTruthy()
+  expect(powerLaw.shearRate).toBeCloseTo(newtonian.shearRate, 10)
+  expect(powerLaw.reynolds).toBeCloseTo(newtonian.reynolds, 10)
+  expect(powerLaw.value).toBeCloseTo(newtonian.value, 10)
+})
+
+test('圆管应允许负高差并保留负位差分项', () => {
+  const result = calculateCircularPipe(Object.assign({}, newtonianPipeInput, { elevation: -1 }))
+  expect(result.ok).toBeTruthy()
+  expect(result.pressure.gravity).toBe(-9810)
+  expect(result.value).toBeCloseTo(-9299.6909702695, 8)
+})
+
+test('非法几何输入应返回 INVALID_INPUT 而不是零压降', () => {
+  const pipe = calculateCircularPipe(Object.assign({}, newtonianPipeInput, { diameter: 0 }))
+  const slot = calculateSlot(Object.assign({}, newtonianSlotInput, { gap: -0.001 }))
+  expect(pipe.ok).toBeFalsy()
+  expect(pipe.errorCode).toBe(FLUID_ERROR_CODES.INVALID_INPUT)
+  expect(pipe.value).toBe(null)
+  expect(slot.ok).toBeFalsy()
+  expect(slot.errorCode).toBe(FLUID_ERROR_CODES.INVALID_INPUT)
+  expect(slot.value).toBe(null)
+})
+
+test('有限输入导致中间量溢出时应返回 NUMERIC_ERROR', () => {
+  const result = calculateCircularPipe(Object.assign({}, newtonianPipeInput, {
+    flowRate: Number.MAX_VALUE
+  }))
+  expect(result.ok).toBeFalsy()
+  expect(result.errorCode).toBe(FLUID_ERROR_CODES.NUMERIC_ERROR)
+  expect(result.value).toBe(null)
+  expect(result.pressure).toBe(null)
+})
+
+test('圆管超过层流筛查范围时不得发布压力值', () => {
+  const result = calculateCircularPipe(Object.assign({}, newtonianPipeInput, {
+    flowRate: 0.001,
+    mu: 0.001
+  }))
+  expect(result.ok).toBeFalsy()
+  expect(result.errorCode).toBe(FLUID_ERROR_CODES.MODEL_OUT_OF_RANGE)
+  expect(result.reynolds > 2100).toBeTruthy()
+  expect(result.value).toBe(null)
+  expect(result.pressureDrop).toBe(null)
+  expect(result.pressure).toBe(null)
+})
+
+test('狭缝宽高比不足时不得发布平行板压降', () => {
+  const result = calculateSlot(Object.assign({}, newtonianSlotInput, {
+    width: 0.005,
+    gap: 0.001
+  }))
+  expect(result.ok).toBeFalsy()
+  expect(result.errorCode).toBe(FLUID_ERROR_CODES.MODEL_OUT_OF_RANGE)
+  expect(result.reason).toBe('slot_aspect_ratio_below_limit')
+  expect(result.aspectRatio).toBe(5)
+  expect(result.value).toBe(null)
+  expect(result.pressure).toBe(null)
+})
+
+test('狭缝表观雷诺数超过筛查范围时不得发布压力值', () => {
+  const result = calculateSlot(Object.assign({}, newtonianSlotInput, {
+    flowRate: 0.001,
+    mu: 0.001
+  }))
+  expect(result.ok).toBeFalsy()
+  expect(result.errorCode).toBe(FLUID_ERROR_CODES.MODEL_OUT_OF_RANGE)
+  expect(result.reason).toBe('laminar_reynolds_limit_exceeded')
+  expect(result.reynolds > 2100).toBeTruthy()
+  expect(result.value).toBe(null)
+  expect(result.pressure).toBe(null)
+})
+
+function loadFluidPageConfig() {
+  const pagePath = require.resolve('../pages/fluid/index.js')
+  const behaviorPath = require.resolve('../behaviors/form-behavior.js')
+  const originalPage = global.Page
+  const originalBehavior = global.Behavior
+  let pageConfig = null
+
+  global.Page = config => { pageConfig = config }
+  global.Behavior = config => config
+  delete require.cache[pagePath]
+  delete require.cache[behaviorPath]
+  try {
+    require('../pages/fluid/index.js')
+  } finally {
+    global.Page = originalPage
+    global.Behavior = originalBehavior
+  }
+  return pageConfig
+}
+
+function createFluidPage(pageConfig, data) {
+  const page = {
+    data: Object.assign({}, pageConfig.data, data),
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+  Object.keys(pageConfig).forEach(key => {
+    if (typeof pageConfig[key] === 'function') page[key] = pageConfig[key]
+  })
+  return page
+}
+
+const fluidPageInput = {
+  rho_wet: '1',
+  isPowerLaw: false,
+  viscosity: '100',
+  pipe_Q: '0.6',
+  pipe_D: '20',
+  pipe_L: '2',
+  pipe_dz: '1',
+  pipe_K_loss: '2',
+  slot_W: '100',
+  slot_H: '1000',
+  slot_Ls: '50'
+}
+
+test('流体页显式与静默路径应发布相同的圆管结果', () => {
+  const pageConfig = loadFluidPageConfig()
+  const explicitPage = createFluidPage(pageConfig, fluidPageInput)
+  const silentPage = createFluidPage(pageConfig, fluidPageInput)
+  const originalWx = global.wx
+  global.wx = { showToast() {} }
+  try {
+    explicitPage.runMath('pipe')
+    silentPage._runMathSilent('pipe')
+  } finally {
+    global.wx = originalWx
+  }
+  expect(explicitPage.data.result.hasResult).toBeTruthy()
+  expect(explicitPage.data.result.p_dp.b).toBe('10.32')
+  expect(explicitPage.data.result.p_dp_raw).toBeCloseTo(silentPage.data.result.p_dp_raw, 10)
+  expect(explicitPage.data.result.p_pressure_pa.major).toBeCloseTo(509.2958178941, 8)
+})
+
+test('流体页模型超范围时不得显示结果或成功提示', () => {
+  const pageConfig = loadFluidPageConfig()
+  const page = createFluidPage(pageConfig, Object.assign({}, fluidPageInput, {
+    viscosity: '1',
+    pipe_Q: '60'
+  }))
+  const toasts = []
+  const originalWx = global.wx
+  global.wx = { showToast(options) { toasts.push(options) } }
+  try {
+    page.runMath('pipe')
+  } finally {
+    global.wx = originalWx
+  }
+  expect(page.data.result.hasResult).toBeFalsy()
+  expect(page.data.result.p_dp.b).toBe('-')
+  expect(page.data.result.p_failure.errorCode).toBe(FLUID_ERROR_CODES.MODEL_OUT_OF_RANGE)
+  expect(toasts.length).toBe(1)
+  expect(toasts[0].icon).toBe('none')
+})
+
+// ============================================================
+// 3. cost-calc.js 测试
 // ============================================================
 console.log('\n📁 Testing utils/cost-calc.js')
 
