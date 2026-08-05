@@ -211,18 +211,29 @@ test('圆管牛顿层流应匹配手算压力分项基准', () => {
 })
 
 test('圆管幂律层流应按壁面剪切应力直接求压降', () => {
-  const result = calculateCircularPipe(Object.assign({}, newtonianPipeInput, {
+  const input = Object.assign({}, newtonianPipeInput, {
     model: 'power-law',
     consistency: 1.2,
     flowBehaviorIndex: 0.6,
     mu: undefined
-  }))
+  })
+  const result = calculateCircularPipe(input)
+  const velocity = 4 * input.flowRate / (Math.PI * Math.pow(input.diameter, 2))
+  const correction = (3 * input.flowBehaviorIndex + 1) / (4 * input.flowBehaviorIndex)
+  const wallShearRate = correction * 8 * velocity / input.diameter
+  const standardMajorPressure = 4 * input.length * input.consistency *
+    Math.pow(wallShearRate, input.flowBehaviorIndex) / input.diameter
   expect(result.ok).toBeTruthy()
   expect(result.reynoldsDefinition).toBe('metzner-reed')
   expect(result.shearRate).toBeCloseTo(14.8544613552, 8)
   expect(result.shearStress).toBeCloseTo(6.0575274523, 8)
   expect(result.apparentViscosity).toBeCloseTo(0.4077917945, 8)
+  expect(result.apparentViscosity).toBeCloseTo(
+    input.consistency * Math.pow(wallShearRate, input.flowBehaviorIndex - 1),
+    10
+  )
   expect(result.reynolds).toBeCloseTo(1.3381193491, 8)
+  expect(result.pressure.major).toBeCloseTo(standardMajorPressure, 10)
   expect(result.pressure.major).toBeCloseTo(2423.0109809167, 8)
   expect(result.value).toBeCloseTo(12234.0241927531, 8)
 })
@@ -239,17 +250,28 @@ test('狭缝牛顿层流应匹配全间隙平行板基准', () => {
 })
 
 test('狭缝幂律层流应匹配剪切修正基准', () => {
-  const result = calculateSlot(Object.assign({}, newtonianSlotInput, {
+  const input = Object.assign({}, newtonianSlotInput, {
     model: 'power-law',
     consistency: 0.2,
     flowBehaviorIndex: 0.5,
     mu: undefined
-  }))
+  })
+  const result = calculateSlot(input)
+  const velocity = input.flowRate / (input.width * input.gap)
+  const correction = (2 * input.flowBehaviorIndex + 1) / (3 * input.flowBehaviorIndex)
+  const wallShearRate = correction * 6 * velocity / input.gap
+  const standardPressure = 2 * input.length * input.consistency *
+    Math.pow(wallShearRate, input.flowBehaviorIndex) / input.gap
   expect(result.ok).toBeTruthy()
   expect(result.shearRate).toBeCloseTo(8, 8)
   expect(result.shearStress).toBeCloseTo(0.5656854249, 8)
   expect(result.apparentViscosity).toBeCloseTo(0.0707106781, 8)
+  expect(result.apparentViscosity).toBeCloseTo(
+    input.consistency * Math.pow(wallShearRate, input.flowBehaviorIndex - 1),
+    10
+  )
   expect(result.reynolds).toBeCloseTo(0.028004229, 8)
+  expect(result.value).toBeCloseTo(standardPressure, 10)
   expect(result.value).toBeCloseTo(56.5685424949, 8)
 })
 
@@ -409,6 +431,21 @@ test('流体页显式与静默路径应发布相同的圆管结果', () => {
   expect(explicitPage.data.result.p_dp.b).toBe('10.32')
   expect(explicitPage.data.result.p_dp_raw).toBeCloseTo(silentPage.data.result.p_dp_raw, 10)
   expect(explicitPage.data.result.p_pressure_pa.major).toBeCloseTo(509.2958178941, 8)
+})
+
+test('流体页幂律狭缝输入应按页面单位映射到标准宽缝公式', () => {
+  const pageConfig = loadFluidPageConfig()
+  const page = createFluidPage(pageConfig, Object.assign({}, fluidPageInput, {
+    isPowerLaw: true,
+    K_val: '0.2',
+    n_val: '0.5',
+    pipe_Q: '0.006'
+  }))
+  const calculation = page._calculateFluid('slot').slot
+  expect(calculation.ok).toBeTruthy()
+  expect(calculation.shearRate).toBeCloseTo(8, 10)
+  expect(calculation.apparentViscosity * 1000).toBeCloseTo(70.7106781187, 8)
+  expect(calculation.value).toBeCloseTo(56.5685424949, 8)
 })
 
 test('流体页模型超范围时不得显示结果或成功提示', () => {

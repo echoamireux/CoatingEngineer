@@ -67,6 +67,11 @@ function validateRheology(input, geometry) {
   return createFailure(ERROR_CODES.INVALID_INPUT, input.model, geometry, 'unsupported_fluid_model')
 }
 
+/**
+ * 由几何修正后的壁面剪切速率计算壁面流变量。
+ * apparentViscosity 表示 eta_app,w = tau_w / gamma_w，不是可直接代入
+ * 牛顿 Poiseuille 公式的全流道水力等效黏度。
+ */
 function calculateRheology(rheology, baseShearRate, correctionFactor, geometry) {
   const shearRate = baseShearRate * correctionFactor
   let shearStress
@@ -87,6 +92,9 @@ function calculateRheology(rheology, baseShearRate, correctionFactor, geometry) 
 
 /**
  * 计算圆管层流压降。
+ * 牛顿流体严格退化为 Poiseuille；纯幂律流体直接使用：
+ * gamma_w = ((3n+1)/(4n)) * 8v/D，
+ * deltaP_major = (4LK/D) * gamma_w^n。
  * Metzner-Reed: Re_g = rho*v^(2-n)*D^n /
  * [K*8^(n-1)*((3n+1)/(4n))^n]。
  *
@@ -180,6 +188,9 @@ function calculateCircularPipe(input) {
 
 /**
  * 计算宽狭缝层流压降，gap 为上下壁面之间的完整间隙。
+ * 纯幂律宽缝模型直接使用：
+ * gamma_w = ((2n+1)/(3n)) * 6v/H，
+ * deltaP = (2LK/H) * gamma_w^n。
  *
  * @param {object} input
  * @param {number} input.rho kg/m3
