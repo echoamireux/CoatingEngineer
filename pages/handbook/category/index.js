@@ -2,7 +2,6 @@ const { initTheme } = require('../../../utils/common')
 const {
   getHandbookModule,
   getModuleCategory,
-  getGlossaryTerms,
   findGlossaryTerm,
   searchHandbook
 } = require('../data/index')
@@ -56,11 +55,13 @@ Page({
     // 名词库: 无论结构如何，始终开启搜索
     if (categoryId === 'glossary') {
       this.setData({
-        terms: getGlossaryTerms(),
+        // 名词库按分类列表渲染；扁平 terms 列表会让同一批词条再次出现。
+        terms: [],
         subcategories: data.categories || [],
+        filteredTerms: [],
         showSearch: true,
         loading: false
-      });
+      })
     }
     // 其他分类: 默认隐藏搜索，除非以后有需求
     else if (data.categories) {
@@ -182,7 +183,7 @@ Page({
 
   findTerm(keyword) {
     // 扁平查找 (terms)
-    if (this.data.terms) {
+    if (this.data.terms && this.data.terms.length > 0) {
       return this.data.terms.find(t =>
         t.term === keyword || (t.term && t.term.includes(keyword))
       )

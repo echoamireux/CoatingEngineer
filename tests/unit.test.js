@@ -567,6 +567,28 @@ test('手册页面和离线模块可在 Node 模拟的原生入口中加载', ()
   expect(detailPage.data.sections.some(section => section.type === 'diagram')).toBeTruthy()
 })
 
+test('名词库分类页应只渲染一次注册词条', () => {
+  const pageConfig = loadHandbookRuntimePageConfigs().category
+  const page = {
+    data: { categoryId: 'glossary', subcategories: [], terms: [], filteredTerms: [] },
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+  pageConfig.loadCategoryData.call(page, 'glossary')
+
+  const renderedItems = page.data.subcategories.reduce((items, category) => (
+    items.concat(category.items || [])
+  ), [])
+  const registeredItems = getHandbookModule('glossary').data.categories.reduce((items, category) => (
+    items.concat(category.items || [])
+  ), [])
+  const renderedIds = renderedItems.map(item => item.id)
+
+  expect(page.data.terms.length).toBe(0)
+  expect(renderedItems.length).toBe(registeredItems.length)
+  expect(new Set(renderedIds).size).toBe(registeredItems.length)
+  expect(pageConfig.findTerm.call(page, '涂布').id).toBe('b01')
+})
+
 test('手册注册表应包含七个稳定模块', () => {
   const ids = handbookModules.map(module => module.id).join(',')
   expect(ids).toBe('glossary,materials,equipment,process,coating-theory,testing,troubleshoot')
