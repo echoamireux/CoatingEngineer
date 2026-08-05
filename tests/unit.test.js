@@ -1467,4 +1467,8 @@ console.log(`📊 测试完成: ${passCount} 通过, ${failCount} 失败`)
 console.log(`📈 覆盖率: ${Math.round(passCount / (passCount + failCount) * 100)}%`)
 console.log('='.repeat(50))
 
+if (failCount > 0 && typeof process !== 'undefined') {
+  process.exitCode = 1
+}
+
 module.exports = { passCount, failCount }
