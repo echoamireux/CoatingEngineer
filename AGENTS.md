@@ -19,3 +19,25 @@ If you're using Codex or another agent-capable tool, additional project-scoped h
 Managed by Trellis. Edits outside this block are preserved; edits inside may be overwritten by a future `trellis update`.
 
 <!-- TRELLIS:END -->
+
+## Project Commit Convention
+
+All commits created for this repository, including product work, Trellis task
+archives, and session journals, must use the following format:
+
+1. Keep the Conventional Commit prefix, then write the subject in Chinese,
+   for example `feat: 建立可扩展的手册内容基础`.
+2. A title-only commit is not allowed. Add a Chinese body with numbered items
+   using `1.`, `2.`, `3.`, and `4.`.
+3. The four body items must cover: main changes, reason or constraints,
+   verification results, and rollback impact or remaining risk. Write
+   `不适用` explicitly when one category genuinely does not apply.
+4. Use `git commit -m "<subject>" -m "<numbered body>"` or `git commit -F
+   <message-file>` so the subject and body are stored as separate paragraphs.
+5. Trellis bookkeeping must follow the same rule. Keep
+   `session_auto_commit: false`; review and commit task archive and journal
+   changes manually with detailed Chinese messages.
+
+The executable template and examples live in
+`.trellis/spec/guides/git-commit-guidelines.md` and the required workflow is in
+Phase 3.4/3.5 of `.trellis/workflow.md`.

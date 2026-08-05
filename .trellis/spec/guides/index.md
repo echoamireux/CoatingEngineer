@@ -23,6 +23,7 @@ These guides help you **ask the right questions before coding**.
 |-------|---------|-------------|
 | [Code Reuse Thinking Guide](./code-reuse-thinking-guide.md) | Identify patterns and reduce duplication | When you notice repeated patterns |
 | [Cross-Layer Thinking Guide](./cross-layer-thinking-guide.md) | Think through data flow across layers | Features spanning multiple layers |
+| [Git Commit Guidelines](./git-commit-guidelines.md) | Produce searchable Chinese commit history | Before every work, archive, or journal commit |
 
 ---
 
@@ -64,6 +65,13 @@ These guides help you **ask the right questions before coding**.
 3. **Variable misreading**: Not tracing a variable to its actual definition (e.g., Map keyed by path vs name)
 
 **Verification rule**: Every CRITICAL/WARNING finding must be verified against the actual code before prioritizing. Budget ~35% false-positive rate for AI reviews.
+
+### Before Creating Any Commit
+
+- [ ] Read [Git Commit Guidelines](./git-commit-guidelines.md)
+- [ ] Use a Chinese subject after the Conventional Commit prefix
+- [ ] Add the required numbered Chinese body; never create a title-only commit
+- [ ] Include verification and rollback or remaining-risk information
 
 ---
 

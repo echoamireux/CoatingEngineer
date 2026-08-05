@@ -600,25 +600,31 @@ The AI drives a batched commit of this task's code changes so `/finish-work` can
    ```
    Snapshot every dirty path. If the working tree is clean, skip to 3.5.
 
-2. **Learn commit style** from recent history (so drafted messages blend in):
+2. **Load the project commit convention**, then inspect recent history:
    ```bash
+   cat .trellis/spec/guides/git-commit-guidelines.md
    git log --oneline -5
    ```
-   Note the prefix convention (`feat:` / `fix:` / `chore:` / `docs:` ...), language (中文/English), and length style.
+   Keep the prefix convention (`feat:` / `fix:` / `chore:` / `docs:` ...),
+   but always write the subject and required numbered body in Chinese.
 
 3. **Classify dirty files into two groups**:
    - **AI-edited this session** — files you wrote/edited via Edit/Write/Bash tool calls in this session. You know what changed and why.
    - **Unrecognized** — dirty files you did NOT touch this session (could be the user's manual edits, leftover WIP from a previous session, or unrelated work). Do NOT silently include these.
 
-4. **Draft a commit plan**. Group AI-edited files into logical commits (1 commit per coherent change unit, not 1 commit per file). Each entry: `<commit message>` + file list. List unrecognized files separately at the bottom.
+4. **Draft a commit plan**. Group AI-edited files into logical commits (1 commit per coherent change unit, not 1 commit per file). Each entry must include the full Chinese subject and the `1.` through `4.` body covering changes, reason/constraints, verification, and rollback/remaining risk. List unrecognized files separately at the bottom.
 
 5. **Present the plan once, ask for one-shot confirmation**. Format:
    ```
    Proposed commits (in order):
-     1. <message>
+     1. <Chinese subject>
+        1. <main changes>
+        2. <reason or constraints>
+        3. <verification results>
+        4. <rollback impact or remaining risk>
         - <file>
         - <file>
-     2. <message>
+     2. <Chinese subject + numbered body>
         - <file>
 
    Unrecognized dirty files (NOT in any commit — confirm include/exclude):
@@ -628,11 +634,18 @@ The AI drives a batched commit of this task's code changes so `/finish-work` can
    Reply 'ok' / '行' to execute. Reply with edits, or '我自己来' / 'manual' to abort.
    ```
 
-6. **On confirmation**: run `git add <files>` + `git commit -m "<msg>"` for each batch in order. Do not amend. Do not push.
+6. **On confirmation**: run `git add <files>` plus either
+   `git commit -m "<Chinese subject>" -m "<numbered Chinese body>"` or
+   `git commit -F <message-file>` for each batch in order. Do not amend. Do not push.
 
 7. **On rejection** (user replies "不行" / "我自己来" / "manual" / any pushback on the plan): stop. Do not attempt a second plan. The user will commit by hand; you skip ahead to 3.5 once they confirm.
 
 **Rules**:
+- A title-only commit is forbidden. This applies to product work, task
+  archives, and session journals.
+- Subject and body are Chinese; Conventional Commit prefixes remain English.
+- The body uses `1.`, `2.`, `3.`, and `4.` as defined in
+  `.trellis/spec/guides/git-commit-guidelines.md`.
 - No `git commit --amend` anywhere — three-stage three-commit flow (work commits → archive commit → journal commit).
 - Never push to remote in this step.
 - If the user wants different message wording but accepts the file grouping, edit the message and re-confirm once — but if they reject the grouping, exit to manual mode.
@@ -640,7 +653,14 @@ The AI drives a batched commit of this task's code changes so `/finish-work` can
 
 #### 3.5 Wrap-up reminder
 
-After the above, remind the user they can run `/finish-work` to wrap up (archive the task, record the session).
+After the above, remind the user they can run `/finish-work` to wrap up
+(archive the task, record the session).
+
+This project sets `session_auto_commit: false`. After archive and journal
+commands write their files, inspect the resulting dirty paths and create two
+separate commits: first the task archive, then the session journal. Both commits
+must follow `.trellis/spec/guides/git-commit-guidelines.md`; never leave these
+bookkeeping files dirty or combine them with product work.
 
 ---
 

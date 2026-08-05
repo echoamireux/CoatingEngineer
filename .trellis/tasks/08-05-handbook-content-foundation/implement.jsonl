@@ -3,3 +3,4 @@
 {"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Render diagram and safe section types using existing native component contracts."}
 {"file": ".trellis/spec/frontend/state-management.md", "reason": "Keep built-in data, cache, search, and later custom storage ownership explicit."}
 {"file": ".trellis/spec/frontend/type-safety.md", "reason": "Define and validate stable handbook JavaScript data contracts."}
+{"file": ".trellis/spec/guides/git-commit-guidelines.md", "reason": "Use the required Chinese subject and numbered commit body."}
