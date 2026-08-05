@@ -466,6 +466,20 @@ test('流体页应丢弃旧历史中的超范围结果并保留数值零输入',
   expect(page.data.result.p_dp.b).toBe('-')
 })
 
+test('流体页应丢弃缺少当前模型元数据的旧结果缓存', () => {
+  const pageConfig = loadFluidPageConfig()
+  const page = createFluidPage(pageConfig, {})
+  const legacyCache = {
+    hasResult: true,
+    layoutMode: 'single-pipe',
+    p_dp: { b: '12.34', p: 0, s: false },
+    p_re: { b: '10.00', p: 0, s: false },
+    p_turb: false
+  }
+  expect(page._sanitizeCachedResult(legacyCache).hasResult).toBeFalsy()
+  expect(page._sanitizeCachedResult(legacyCache).p_dp.b).toBe('-')
+})
+
 test('流体页存在模型失败诊断时应阻止保存历史', () => {
   const pageConfig = loadFluidPageConfig()
   const page = createFluidPage(pageConfig, {

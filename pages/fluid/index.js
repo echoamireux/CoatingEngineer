@@ -104,6 +104,21 @@ Page({
     if (!cache || !cache.hasResult || cache.p_turb || cache.s_turb || cache.p_failure || cache.s_failure) {
       return this._emptyFluidResult()
     }
+
+    // Only trust caches written with the current result contract. Legacy
+    // records may contain a plausible number produced by the retired formula
+    // path but have no model/regime metadata to establish that it is safe.
+    const hasCurrentPart = (prefix) => (
+      cache[`${prefix}_ok`] === true &&
+      typeof cache[`${prefix}_model`] === 'string' &&
+      typeof cache[`${prefix}_regime`] === 'string' &&
+      Number.isFinite(cache[`${prefix}_dp_raw`])
+    )
+    if (cache.layoutMode === 'single-pipe' && !hasCurrentPart('p')) return this._emptyFluidResult()
+    if (cache.layoutMode === 'single-slot' && !hasCurrentPart('s')) return this._emptyFluidResult()
+    if (cache.layoutMode === 'dual' && (!hasCurrentPart('p') || !hasCurrentPart('s'))) return this._emptyFluidResult()
+    if (!['single-pipe', 'single-slot', 'dual'].includes(cache.layoutMode)) return this._emptyFluidResult()
+
     return Object.assign(this._emptyFluidResult(), cache)
   },
 
