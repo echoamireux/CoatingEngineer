@@ -1,3 +1,4 @@
 {"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Verify regression tests, native Mini Program behavior, and truthful coverage claims."}
 {"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Trace inputs, formulas, formatted results, history, and handbook explanations end to end."}
 {"file": ".trellis/tasks/08-05-correct-high-risk-calculations/research/fluid-formulas.md", "reason": "Check implementation and tests against the reviewed formulas, geometry conventions, and applicability rules."}
+{"file": ".trellis/tasks/08-05-correct-high-risk-calculations/research/cost-data-flow.md", "reason": "Check tax, material, process, yield, page error, and history paths against one shared cost contract."}

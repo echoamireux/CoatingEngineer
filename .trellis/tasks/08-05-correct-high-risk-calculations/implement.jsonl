@@ -3,3 +3,4 @@
 {"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Follow the native Mini Program test and manual verification requirements."}
 {"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Keep one production formula path for explicit, silent, and persisted calculator flows."}
 {"file": ".trellis/tasks/08-05-correct-high-risk-calculations/research/fluid-formulas.md", "reason": "Use the reviewed SI conventions, power-law equations, screening limits, and source references."}
+{"file": ".trellis/tasks/08-05-correct-high-risk-calculations/research/cost-data-flow.md", "reason": "Use the reviewed cost formula ownership, zero-value rules, tax semantics, error propagation, and history contract."}
