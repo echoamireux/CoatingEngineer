@@ -28,11 +28,11 @@ module.exports = {
 
   // Testing & Quality Formulas (V5.0)
   SHEAR_RATE_ISO: "\\dot{\\gamma} = \\frac{V}{h}",
-  STORAGE_MODULUS: "G' = \\frac{\\sigma_0}{\\epsilon_0} \\cos \\delta",
-  LOSS_MODULUS: "G'' = \\frac{\\sigma_0}{\\epsilon_0} \\sin \\delta",
+  STORAGE_MODULUS: "G' = \\frac{\\tau_0}{\\gamma_0} \\cos \\delta",
+  LOSS_MODULUS: "G'' = \\frac{\\tau_0}{\\gamma_0} \\sin \\delta",
   TAN_DELTA: "\\tan \\delta = \\frac{G''}{G'}",
-  WLF_EQUATION: "\\log a_T = \\frac{-C_1 (T - T_r)}{C_2 + (T - T_r)}",
-  CROSSLINK_DENSITY: "\\nu_e = \\frac{G'}{3RT}",
+  WLF_EQUATION: "\\log_{10} a_T = \\frac{-C_1 (T - T_r)}{C_2 + (T - T_r)}",
+  CROSSLINK_DENSITY: "\\nu_e \\approx \\frac{G}{RT}",
   GEL_FRACTION: "Gel\\% = \\frac{W_{gel}}{W_{initial}} \\times 100\\%",
   SOLID_CONTENT: "SC = \\frac{W_{dry}}{W_{wet}} \\times 100\\%",
   PEEL_STRENGTH: "F_{peel} = \\frac{F_{avg}}{Width}",

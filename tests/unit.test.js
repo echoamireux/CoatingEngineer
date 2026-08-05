@@ -33,6 +33,7 @@ const {
   getSearchText
 } = require('../pages/handbook/utils/content-schema')
 const rdFundamentalsData = require('../pages/handbook/data/rd-fundamentals')
+const handbookFormulas = require('../pages/handbook/data/formula-lib')
 const offlineStorage = require('../pages/handbook/utils/offline-storage')
 
 // 简易测试框架
@@ -904,6 +905,97 @@ test('研发基础子数据入口应提供 reviewed 工厂并合并到材料模�
   expect(materialsSource.includes("require('./rd-fundamentals')")).toBeTruthy()
   expect(materialsSource.includes('rdFundamentalsData.categories')).toBeTruthy()
   expect(materialsSource.includes('rdFundamentalsData.details')).toBeTruthy()
+})
+
+test('剪切 DMA 公式应使用剪切应力应变并区分模量模式', () => {
+  const dma = getArticle('testing', 'phys-dma')
+  const dmaText = JSON.stringify(dma.sections)
+  const modeDefinition = dma.sections.find(section => section.type === 'text')
+  const storageModulus = dma.sections.find(section => section.title === '剪切储能模量')
+  const lossModulus = dma.sections.find(section => section.title === '剪切损耗模量')
+
+  expect(handbookFormulas.STORAGE_MODULUS.includes('\\tau_0')).toBeTruthy()
+  expect(handbookFormulas.STORAGE_MODULUS.includes('\\gamma_0')).toBeTruthy()
+  expect(handbookFormulas.LOSS_MODULUS.includes('\\tau_0')).toBeTruthy()
+  expect(handbookFormulas.LOSS_MODULUS.includes('\\gamma_0')).toBeTruthy()
+  expect(handbookFormulas.STORAGE_MODULUS.includes('\\sigma_0')).toBeFalsy()
+  expect(handbookFormulas.STORAGE_MODULUS.includes('\\epsilon_0')).toBeFalsy()
+  expect(dmaText.includes("E/E'/E''") || dmaText.includes('E/E′/E″')).toBeTruthy()
+  expect(dmaText.includes("G/G'/G''") || dmaText.includes('G/G′/G″')).toBeTruthy()
+  ;['σ0', 'ε0', 'τ0', 'γ0'].forEach(symbol => {
+    expect(modeDefinition.content.includes(symbol)).toBeTruthy()
+  })
+  expect(storageModulus.description.includes('Pa')).toBeTruthy()
+  expect(lossModulus.description.includes('Pa')).toBeTruthy()
+  ;['温度', '频率', '应变', '模式'].forEach(condition => {
+    expect(dmaText.includes(condition)).toBeTruthy()
+  })
+})
+
+test('DMA 参数与 Tg 判据应明确是示例起点而非通用标准', () => {
+  const dmaText = JSON.stringify(getArticle('testing', 'phys-dma').sections)
+
+  expect(dmaText.includes('1 Hz (标准)')).toBeFalsy()
+  expect(dmaText.includes('1 Hz')).toBeTruthy()
+  expect(dmaText.includes('0.1%')).toBeTruthy()
+  expect(dmaText.includes('3 °C/min')).toBeTruthy()
+  expect(dmaText.includes('示例')).toBeTruthy()
+  expect(dmaText.includes('LVR')).toBeTruthy()
+  expect(dmaText.includes('Tg')).toBeTruthy()
+  expect(dmaText.includes('测试模式') || dmaText.includes('测试方法')).toBeTruthy()
+})
+
+test('有效交联密度应使用剪切平台模量近似且不等同凝胶分率', () => {
+  const gel = getArticle('testing', 'phys-gel')
+  const gelText = JSON.stringify(gel.sections)
+  const shearTroubleshoot = JSON.stringify(getArticle('troubleshoot', 'perf-shear').sections)
+
+  expect(handbookFormulas.CROSSLINK_DENSITY.includes('\\frac{G}{RT}')).toBeTruthy()
+  expect(handbookFormulas.CROSSLINK_DENSITY.includes('3RT')).toBeFalsy()
+  ;['LVR', '橡胶平台', '低损耗', '近似'].forEach(boundary => {
+    expect(gelText.includes(boundary)).toBeTruthy()
+  })
+  ;['溶剂', '时间', '温度', '填料', '残留'].forEach(influence => {
+    expect(gelText.includes(influence)).toBeTruthy()
+  })
+  expect(gelText.includes('不等于有效交联密度')).toBeTruthy()
+  expect(gelText.includes('示例起点')).toBeTruthy()
+  expect(gelText.includes('非通用标准')).toBeTruthy()
+  expect(gelText.includes('恒重')).toBeTruthy()
+  expect(gelText.includes('E ≈ 3G')).toBeTruthy()
+  expect(gelText.includes('νe ≈ E/(3RT)')).toBeTruthy()
+  expect(shearTroubleshoot.includes('不等于有效交联密度')).toBeTruthy()
+  expect(shearTroubleshoot.includes('直接指标')).toBeFalsy()
+})
+
+test('WLF 常数和 TTS 外推应标明参考温度与机理边界', () => {
+  const tts = getArticle('testing', 'phys-tts')
+  const ttsText = JSON.stringify(tts.sections)
+  const wlfSection = tts.sections.find(section => section.formula === handbookFormulas.WLF_EQUATION)
+  const parameterCard = tts.sections.find(section => section.title === 'WLF 方程参数')
+  const referenceTemperature = parameterCard.items.find(item => item.label.includes('参考温度'))
+  const c1Approximation = parameterCard.items.find(item => item.label.includes('C1'))
+  const c2Approximation = parameterCard.items.find(item => item.label.includes('C2'))
+  const shiftDirection = parameterCard.items.find(item => item.label.includes('移位方向'))
+
+  expect(tts.brief.includes('预测寿命')).toBeFalsy()
+  expect(ttsText.includes('通用常数')).toBeFalsy()
+  expect(c1Approximation.label.includes('Tg')).toBeTruthy()
+  expect(c1Approximation.value.includes('17.44')).toBeTruthy()
+  expect(c1Approximation.value.includes('不是通用材料常数')).toBeTruthy()
+  expect(c2Approximation.label.includes('Tg')).toBeTruthy()
+  expect(c2Approximation.value.includes('51.6 K')).toBeTruthy()
+  expect(handbookFormulas.WLF_EQUATION.includes('\\log_{10}')).toBeTruthy()
+  expect(referenceTemperature.value.includes('Tg')).toBeTruthy()
+  expect(ttsText.includes('拟合')).toBeTruthy()
+  expect(ttsText.includes('热流变简单')).toBeTruthy()
+  expect(ttsText.includes('同一主导机制')).toBeTruthy()
+  expect(ttsText.includes('老化') && ttsText.includes('失效机理')).toBeTruthy()
+  expect(wlfSection.description.includes('a_T = τ(T)/τ(T_r)')).toBeTruthy()
+  expect(shiftDirection.value.includes('T > T_r')).toBeTruthy()
+  expect(shiftDirection.value.includes('a_T < 1')).toBeTruthy()
+  expect(shiftDirection.value.includes('f_r = a_T f')).toBeTruthy()
+  expect(shiftDirection.value.includes('低频侧')).toBeTruthy()
 })
 
 test('新条目可在分类项内一次写入并解析为完整文章', () => {

@@ -54,8 +54,8 @@ module.exports = {
       icon: '🧬',
       items: [
         { id: 'phys-dma', title: 'DMA 动态热机械', brief: 'Tg/模量/损耗' },
-        { id: 'phys-tts', title: '时温等效 (TTS)', brief: 'WLF方程预测寿命' },
-        { id: 'phys-gel', title: '凝胶分率', brief: '交联度表征' }
+        { id: 'phys-tts', title: '时温等效 (TTS)', brief: '主曲线/移位因子' },
+        { id: 'phys-gel', title: '凝胶分率', brief: '指定萃取条件下的不溶物分率' }
       ]
     },
     {
@@ -416,67 +416,70 @@ module.exports = {
     // === 5. Polymer Phys (V6.5 Localized) ===
     'phys-dma': {
       sections: [
-        { type: 'text', content: 'DMA (动态热机械分析) 是高分子物理研究的“透视眼”。' },
+        { type: 'text', content: 'DMA（动态热机械分析）的测试模式决定模量类型：拉伸模式使用 E/E′/E″，其动态分量基于拉伸应力幅 σ0 与拉伸应变幅 ε0；弯曲模式通常也报告弯曲 E/E′/E″，但需依夹具和试样几何换算；剪切模式使用 G/G′/G″，其动态分量基于剪切应力幅 τ0 与剪切应变幅 γ0。模量单位均为 Pa，报告和比较结果必须同时绑定温度、频率、应变及夹具/模式，不得将不同模式的数值直接对比。' },
         {
           type: 'standard-card',
-          title: 'DMA 设置参数 (PSA)',
+          title: 'DMA 示例设置起点 (PSA)',
           items: [
-            { label: '模式', value: '剪切三明治 (Shear Sandwich)' },
-            { label: '频率', value: '1 Hz (标准) / 10 Hz' },
-            { label: '应变', value: '0.1% (线性粘弹区)' },
-            { label: '升温程序', value: '3 °C/min (-50 到 150°C)' }
+            { label: '模式', value: '剪切三明治为示例；拉伸/弯曲需报告 E/E′/E″' },
+            { label: '频率', value: '1 Hz 为示例起点，10 Hz 可用于频率对比' },
+            { label: '应变', value: '0.1% 为示例起点；先做应变扫描确认 LVR' },
+            { label: '升温程序', value: '3 °C/min（-50 至 150 °C）为示例起点' }
           ]
         },
-        { type: 'formula', title: '储能模量', formula: Formulas.STORAGE_MODULUS, description: '弹性部分，代表能量储存' },
-        { type: 'formula', title: '损耗模量', formula: Formulas.LOSS_MODULUS, description: '粘性部分，代表能量耗散' },
-        { type: 'formula', title: '损耗因子', formula: Formulas.TAN_DELTA, description: 'Tanδ峰值温度常被定义为 Tg' }
+        { type: 'formula', title: '剪切储能模量', formula: Formulas.STORAGE_MODULUS, description: '剪切模式的弹性部分（Pa）；τ0 为剪切应力幅值（Pa），γ0 为剪切应变幅值（无量纲），δ 为相位角' },
+        { type: 'formula', title: '剪切损耗模量', formula: Formulas.LOSS_MODULUS, description: '剪切模式的黏性耗散部分（Pa），与 G′同样需报告温度、频率和应变' },
+        { type: 'formula', title: '损耗因子', formula: Formulas.TAN_DELTA, description: 'tanδ 峰温只是 Tg 定义之一；结果依测试模式、频率、升温速率、样品制备及采用的 E″/G″/tanδ 峰判据而异' }
       ]
     },
     'phys-tts': {
       sections: [
-        { type: 'text', content: '时温等效 (TTS) 利用高温短时数据预测低温长期性能。' },
+        { type: 'text', content: '时温等效（TTS）通过水平移位不同温度的黏弹数据构建主曲线。它只适用于热流变简单、各温度下保持同一主导机制且曲线形状可重叠的数据。' },
         {
            type: 'standard-card',
            title: 'WLF 方程参数',
            items: [
-             { label: '参考温度 (Tr)', value: '通常取 Tg' },
-             { label: '通用常数 C1', value: '17.44' },
-             { label: '通用常数 C2', value: '51.6 K' },
-             { label: '移位因子 aT', value: '高温时 log(aT) < 0' }
+             { label: '参考温度 (Tr)', value: '常在 Tg附近选取，必须与常数成组报告' },
+             { label: 'Tg 参考的常见近似 C1', value: '约 17.44，不是通用材料常数' },
+             { label: 'Tg 参考的常见近似 C2', value: '约 51.6 K，随参考温度定义改变' },
+             { label: '材料参数', value: '实际材料优先拟合自身移位因子 a_T' },
+             { label: '移位方向（本页约定）', value: 'a_T = τ(T)/τ(T_r)。T > T_r 时通常 a_T < 1；频率主曲线使用 f_r = a_T f，高温数据移向低频侧。软件若采用倒数约定，必须在报告中注明' }
            ]
         },
-        { type: 'formula', title: 'WLF 方程', formula: Formulas.WLF_EQUATION, params: [
-           { symbol: 'a_T', desc: '移位因子 (Shift Factor)' },
-           { symbol: 'C_1', desc: '经验常数 (17.44)' },
-           { symbol: 'C_2', desc: '经验常数 (51.6 K)' },
+        { type: 'formula', title: 'WLF 方程', formula: Formulas.WLF_EQUATION, description: 'C1 和 C2 是与材料及参考温度 T_r 绑定的经验拟合常数；本页使用 a_T = τ(T)/τ(T_r) 约定', params: [
+           { symbol: 'a_T', desc: '松弛时间比 τ(T)/τ(T_r)，频率折算为 f_r = a_T f' },
+           { symbol: 'C_1', desc: '需由材料数据拟合；Tr 取 Tg 时常见近似为 17.44' },
+           { symbol: 'C_2', desc: '需由材料数据拟合；Tr 取 Tg 时常见近似为 51.6 K' },
            { symbol: 'T', desc: '测试温度 (K)' },
            { symbol: 'T_r', desc: '参考温度 (K)' }
-        ]}
+        ]},
+        { type: 'tip', tipType: 'warning', content: 'TTS 主曲线外推不等于寿命结论。用于寿命预测前，还需验证老化、化学反应、相变或界面破坏等失效机理在外推范围内未改变。' }
       ]
     },
     'phys-gel': {
       sections: [
-        { type: 'text', content: '凝胶分率 (Gel Fraction) 表征聚合物网络的交联致密程度。' },
+        { type: 'text', content: '凝胶分率（Gel Fraction）是指定溶剂、萃取时间和温度、干燥条件下测得的不溶物质量分率。它会受溶剂选择、萃取时间、温度、填料及未除尽残留影响，只能在同一方法下作趋势比较，不等于有效交联密度。' },
         {
           type: 'standard-card',
-          title: '凝胶测试 SOP',
+          title: '凝胶测试示例起点（非通用标准）',
           items: [
-            { label: '溶剂', value: '甲苯 或 乙酸乙酯' },
-            { label: '过滤', value: '200目 不锈钢网' },
-            { label: '浸泡时间', value: '24小时 @ 室温' },
-            { label: '干燥', value: '120°C 烘烤 1小时' }
+            { label: '溶剂', value: '示例起点：甲苯或乙酸乙酯，应按体系溶解性选择' },
+            { label: '过滤', value: '示例起点：200 目不锈钢网，需校正网袋质量' },
+            { label: '浸泡时间', value: '示例起点：室温 24 小时，应验证萃取是否充分' },
+            { label: '干燥', value: '示例起点：120 °C 1 小时，以恒重和材料热稳定性为准' }
            ]
         },
-        { type: 'formula', title: '凝胶计算', formula: Formulas.GEL_FRACTION, description: '溶剂萃取24h后的残留比例', params: [
-           { symbol: 'W_{gel}', desc: '萃取干燥后质量 (g)' },
-           { symbol: 'W_{initial}', desc: '初始质量 (g)' }
+        { type: 'formula', title: '凝胶计算', formula: Formulas.GEL_FRACTION, description: '指定萃取与干燥条件下的不溶物质量分率；填料、网袋和溶剂残留需校正', params: [
+           { symbol: 'W_{gel}', desc: '萃取、干燥至恒重后的不溶物净质量 (g)' },
+           { symbol: 'W_{initial}', desc: '萃取前干燥试样净质量 (g)，需扣除基材/容器并校正填料' }
         ]},
-        { type: 'formula', title: '微观交联密度', formula: Formulas.CROSSLINK_DENSITY, description: '基于橡胶平台模量 G\'', params: [
+        { type: 'formula', title: '有效交联密度近似', formula: Formulas.CROSSLINK_DENSITY, description: '对近似不可压缩橡胶网络，使用平衡/橡胶平台剪切模量 G。DMA 平台 G′仅在 LVR、橡胶平台、低损耗且响应接近平衡时可近似 G；填料、缠结和非理想网络会带来偏差。', params: [
            { symbol: '\\nu_e', desc: '有效交联密度 (mol/m³)' },
-           { symbol: "G'", desc: '橡胶态储能模量 (Pa)' },
+           { symbol: 'G', desc: '平衡/橡胶平台剪切模量 (Pa)' },
            { symbol: 'R', desc: '气体常数 (8.314 J/mol·K)' },
            { symbol: 'T', desc: '绝对温度 (K)' }
-        ]}
+        ]},
+        { type: 'tip', tipType: 'warning', content: '若对近似不可压缩网络使用拉伸平衡模量 E，才可由 E ≈ 3G 得到 νe ≈ E/(3RT)；不得将剪切 G 或 G′再除以 3。' }
       ]
     },
 
