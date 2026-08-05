@@ -70,6 +70,50 @@ Preserve these cross-file contracts:
   `internal-experience` marker), at least one applicability scope, limitations,
   and only supported section types.
 
+### Handbook Reviewed Article Contract
+
+Use this contract for new inline handbook content and for any article whose
+`reviewStatus` is not `legacy-unreviewed`:
+
+```js
+{
+  id: 'stable-article-id',
+  revision: 1,
+  reviewStatus: 'reviewed',
+  reviewedAt: 'YYYY-MM-DD',
+  sources: [{ title, organization, documentId?, type }],
+  applicability: {
+    substrates: [], adhesiveSystems: [], processes: [], testMethods: [],
+    conditions: [], limitations: ['明确限制或成立条件']
+  },
+  relatedArticles: [{
+    moduleId: 'testing',
+    itemId: 'stable-target-id',
+    title: '目标文章标题',
+    reason: '为什么需要关联阅读'
+  }],
+  sections: [{ type: 'text|table|formula|list|tip|diagram|standard-card|analysis-block|custom-coating-window' }]
+}
+```
+
+`validateHandbook()` runs after the full module registry is assembled. It must
+reject duplicate or missing IDs, unsupported section types, malformed source /
+applicability arrays, and `relatedArticles` targets that do not resolve to an
+existing `moduleId/itemId`. Keep target IDs stable; display titles and reasons
+are search/UI projections, not routing keys.
+
+Formula sections are rendered by `components/latex-formula/index.js`, whose
+supported command map is intentionally small. When adding or changing a
+formula, use the existing parser-compatible command subset and run the
+production parser against every registered article formula. A test that only
+enumerates the latest article batch is insufficient because older modules can
+silently introduce an unsupported command.
+
+When handbook content changes, increment `CACHE_VERSION` in
+`pages/handbook/utils/offline-storage.js` in the same logical commit. A stale
+local envelope must fail `isCacheValid()` and rebuild from the single registry;
+pages and search must not read a private dataset map.
+
 When changing one of these shapes, search every producer, WXML consumer,
 persistence path, restore path, and test.
 
