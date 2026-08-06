@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "编辑知识",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "ui-icon": "/components/ui-icon/index",
+    "latex-formula": "/components/latex-formula/index",
+    "confirm-modal": "/components/confirm-modal/confirm-modal"
+  }
+}

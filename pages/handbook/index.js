@@ -31,6 +31,11 @@ Page({
 
   onShow() {
     initTheme(this)
+    const categories = getHandbookCards()
+    const searchResults = this.data.searchKeyword
+      ? searchHandbook(this.data.searchKeyword)
+      : []
+    this.setData({ categories, searchResults })
   },
 
   goBack() {
@@ -63,6 +68,10 @@ Page({
 
   navigateToCategory(e) {
     const { id, title } = e.currentTarget.dataset
+    if (id === 'custom') {
+      wx.navigateTo({ url: '/pages/handbook/custom/index' })
+      return
+    }
     wx.navigateTo({
       url: `/pages/handbook/category/index?id=${id}&title=${encodeURIComponent(title)}`
     })

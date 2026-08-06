@@ -1,0 +1,141 @@
+<view class="page-container {{theme}}">
+  <view class="page-header" style="padding-top: {{statusBarHeight}}px;">
+    <view class="nav-row">
+      <view class="back-btn" bindtap="goBack" aria-role="button" aria-label="返回">
+        <ui-icon name="back" size="50" />
+      </view>
+      <text class="page-title">{{isEditing ? '编辑知识' : '新建知识'}}</text>
+    </view>
+    <view class="toolbar-row">
+      <view class="tool-btn" bindtap="togglePreview" aria-role="button">
+        <ui-icon name="list" size="30" color="var(--text-sub)" />
+        <text class="label">{{showPreview ? '返回编辑' : '预览'}}</text>
+      </view>
+      <view class="tool-btn save-tool {{canSave ? 'ready' : ''}}" bindtap="saveEntry" aria-role="button">
+        <ui-icon name="save" size="30" color="{{canSave ? 'var(--primary)' : 'var(--text-sub)'}}" />
+        <text class="label">保存</text>
+      </view>
+    </view>
+  </view>
+
+  <scroll-view class="editor-scroll" scroll-y enhanced show-scrollbar="{{false}}" wx:if="{{!showPreview}}">
+    <view class="editor-form">
+      <view class="source-notice">
+        <text class="source-notice-title">用户自定义 · 未审核</text>
+        <text class="source-notice-desc">内容仅保存在本机，不会修改内置手册</text>
+      </view>
+
+      <view class="form-section">
+        <view class="section-heading">基本信息</view>
+        <view class="field {{errors.title ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label required">标题</text><text class="field-count">{{form.title.length}} / {{limits.title}}</text></view>
+          <input class="field-input" value="{{form.title}}" maxlength="{{limits.title}}" placeholder="例如：某体系交联密度评估" placeholder-class="field-placeholder" data-field="title" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.title}}">{{errors.title}}</text>
+        </view>
+
+        <view class="field {{errors.category ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label required">分类</text><text class="field-count">{{form.category.length}} / {{limits.category}}</text></view>
+          <input class="field-input" value="{{form.category}}" maxlength="{{limits.category}}" placeholder="例如：胶黏剂测试" placeholder-class="field-placeholder" data-field="category" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.category}}">{{errors.category}}</text>
+        </view>
+
+        <view class="field {{errors.brief ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">简介</text><text class="field-count">{{form.brief.length}} / {{limits.brief}}</text></view>
+          <textarea class="field-textarea compact" value="{{form.brief}}" maxlength="{{limits.brief}}" placeholder="写出用途、适用体系或结论边界" placeholder-class="field-placeholder" data-field="brief" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.brief}}">{{errors.brief}}</text>
+        </view>
+
+        <view class="field {{errors.keywordsText ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">关键词</text><text class="field-count">最多 {{limits.keywordCount}} 个</text></view>
+          <input class="field-input" value="{{form.keywordsText}}" placeholder="用逗号分隔，例如：DMA，模量，Tg" placeholder-class="field-placeholder" data-field="keywordsText" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.keywordsText}}">{{errors.keywordsText}}</text>
+        </view>
+      </view>
+
+      <view class="form-section">
+        <view class="section-heading">知识内容</view>
+        <text class="section-error" wx:if="{{errors.sections}}">{{errors.sections}}</text>
+
+        <view class="field {{errors.body ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">正文</text><text class="field-count">{{form.body.length}} / {{limits.text}}</text></view>
+          <textarea class="field-textarea body" value="{{form.body}}" maxlength="{{limits.text}}" placeholder="记录原理、步骤、条件、判断方法或工程经验" placeholder-class="field-placeholder" data-field="body" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.body}}">{{errors.body}}</text>
+        </view>
+
+        <view class="field {{errors.listText ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">要点列表</text><text class="field-count">每行一项，最多 {{limits.listItemCount}} 项</text></view>
+          <textarea class="field-textarea list" value="{{form.listText}}" maxlength="-1" placeholder="样品需在标准环境平衡&#10;报告测试温度与夹具&#10;记录异常破坏模式" placeholder-class="field-placeholder" data-field="listText" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.listText}}">{{errors.listText}}</text>
+        </view>
+      </view>
+
+      <view class="form-section">
+        <view class="section-heading">公式与提示</view>
+        <view class="field {{errors.formula ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">公式</text><text class="field-count">{{form.formula.length}} / {{limits.formula}}</text></view>
+          <textarea class="field-textarea formula" value="{{form.formula}}" maxlength="{{limits.formula}}" placeholder="例如：G'=\\frac{\\tau_0}{\\gamma_0}" placeholder-class="field-placeholder" data-field="formula" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.formula}}">{{errors.formula}}</text>
+        </view>
+
+        <view class="field {{errors.formulaDescription ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">公式说明与单位</text><text class="field-count">{{form.formulaDescription.length}} / {{limits.formulaDescription}}</text></view>
+          <textarea class="field-textarea compact" value="{{form.formulaDescription}}" maxlength="{{limits.formulaDescription}}" placeholder="定义符号、单位、成立条件和不适用边界" placeholder-class="field-placeholder" data-field="formulaDescription" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.formulaDescription}}">{{errors.formulaDescription}}</text>
+        </view>
+
+        <view class="field {{errors.tip ? 'error' : ''}}">
+          <view class="field-label-row"><text class="field-label">注意事项</text><text class="field-count">{{form.tip.length}} / {{limits.tip}}</text></view>
+          <view class="tip-type-control">
+            <view class="tip-type {{form.tipType === 'info' ? 'active' : ''}}" bindtap="selectTipType" data-type="info">说明</view>
+            <view class="tip-type warning {{form.tipType === 'warning' ? 'active' : ''}}" bindtap="selectTipType" data-type="warning">警告</view>
+          </view>
+          <textarea class="field-textarea compact" value="{{form.tip}}" maxlength="{{limits.tip}}" placeholder="记录风险、限制或容易误判的条件" placeholder-class="field-placeholder" data-field="tip" bindinput="onFieldInput" />
+          <text class="field-error" wx:if="{{errors.tip}}">{{errors.tip}}</text>
+        </view>
+      </view>
+
+      <button class="save-button" disabled="{{!canSave}}" bindtap="saveEntry">{{isEditing ? '保存修改' : '保存知识'}}</button>
+      <view class="scroll-footer"></view>
+    </view>
+  </scroll-view>
+
+  <scroll-view class="preview-scroll" scroll-y enhanced show-scrollbar="{{false}}" wx:else>
+    <view class="preview-content">
+      <view class="preview-heading">
+        <text class="preview-title">{{form.title || '未填写标题'}}</text>
+        <text class="preview-badge">用户自定义 · 未审核</text>
+        <text class="preview-brief" wx:if="{{form.brief}}">{{form.brief}}</text>
+      </view>
+
+      <block wx:for="{{previewSections}}" wx:key="index">
+        <view class="preview-section">
+          <text class="preview-section-title" wx:if="{{item.title}}">{{item.title}}</text>
+          <text class="preview-text" wx:if="{{item.type === 'text'}}">{{item.content}}</text>
+          <view class="preview-list" wx:if="{{item.type === 'list'}}">
+            <view class="preview-list-item" wx:for="{{item.items}}" wx:key="*this" wx:for-item="listItem"><text class="preview-bullet">•</text><text>{{listItem}}</text></view>
+          </view>
+          <view class="preview-formula" wx:if="{{item.type === 'formula'}}">
+            <latex-formula formula="{{item.formula}}" />
+            <text class="preview-formula-desc" wx:if="{{item.description}}">{{item.description}}</text>
+          </view>
+          <view class="preview-tip {{item.tipType}}" wx:if="{{item.type === 'tip'}}">
+            <text>{{item.tipType === 'warning' ? '⚠️' : '💡'}}</text><text>{{item.content}}</text>
+          </view>
+        </view>
+      </block>
+
+      <view class="preview-empty" wx:if="{{previewSections.length === 0}}">填写正文、要点、公式或注意事项后可查看预览</view>
+      <view class="scroll-footer"></view>
+    </view>
+  </scroll-view>
+
+  <confirm-modal
+    show="{{showDiscardConfirm}}"
+    title="放弃未保存修改"
+    content="当前编辑内容尚未保存，返回后本次修改将丢失。"
+    confirm-text="放弃修改"
+    confirm-danger="{{true}}"
+    bindcancel="cancelDiscard"
+    bindconfirm="confirmDiscard"
+  />
+</view>

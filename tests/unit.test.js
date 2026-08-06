@@ -37,8 +37,10 @@ const {
 const { isEmpty, validateRequired, validatePercentage, validatePositive } = require('../utils/validator')
 const {
   handbookModules,
+  getHandbookModules,
   getHandbookCards,
   getHandbookModule,
+  getHandbookDataMap,
   getModuleCategory,
   getArticleFromModule,
   getArticle,
@@ -54,6 +56,7 @@ const {
 const rdFundamentalsData = require('../pages/handbook/data/rd-fundamentals')
 const handbookFormulas = require('../pages/handbook/data/formula-lib')
 const offlineStorage = require('../pages/handbook/utils/offline-storage')
+const customKnowledge = require('../pages/handbook/utils/custom-knowledge')
 
 function loadLatexFormulaMethods() {
   const componentPath = require.resolve('../components/latex-formula/index.js')
@@ -1185,7 +1188,9 @@ function loadHandbookRuntimePageConfigs() {
   const runtimeFiles = [
     ['index', '../pages/handbook/index.js'],
     ['category', '../pages/handbook/category/index.js'],
-    ['detail', '../pages/handbook/detail/index.js']
+    ['detail', '../pages/handbook/detail/index.js'],
+    ['custom', '../pages/handbook/custom/index.js'],
+    ['customEdit', '../pages/handbook/custom-edit/index.js']
   ]
   const originalPage = global.Page
   const configs = {}
@@ -1214,6 +1219,8 @@ test('手册页面和离线模块可在 Node 模拟的原生入口中加载', ()
   expect(typeof configs.index.searchAll).toBe('function')
   expect(typeof configs.category.loadCategoryData).toBe('function')
   expect(typeof configs.detail.loadDetailData).toBe('function')
+  expect(typeof configs.custom.prepareImport).toBe('function')
+  expect(typeof configs.customEdit.saveEntry).toBe('function')
   expect(typeof configs.offline.getCategoryData).toBe('function')
 
   const categoryPage = {
@@ -2458,6 +2465,416 @@ test('详情页关联阅读应使用现有路由并保留返回栈', () => {
   expect(targetUrl).toBe(
     `/pages/handbook/detail/index?id=phys-dma&title=${encodeURIComponent('DMA 动态热机械')}&category=testing`
   )
+})
+
+// ============================================================
+// 10. 本地自定义知识
+// ============================================================
+console.log('\n📁 Testing 本地自定义知识')
+
+function createKnowledgeStorage(initial = {}) {
+  const values = Object.assign({}, initial)
+  const failures = Object.create(null)
+  let readFailures = 0
+  return {
+    values,
+    failNextRead(count = 1) {
+      readFailures = count
+    },
+    failNext(key, count = 1) {
+      failures[key] = count
+    },
+    getStorageSync(key) {
+      if (readFailures > 0) {
+        readFailures--
+        throw new Error('mock read failure')
+      }
+      return values[key]
+    },
+    setStorageSync(key, value) {
+      if (failures[key] > 0) {
+        failures[key]--
+        throw new Error(`mock write failure: ${key}`)
+      }
+      values[key] = JSON.parse(JSON.stringify(value))
+    },
+    removeStorageSync(key) {
+      delete values[key]
+    },
+    getStorageInfoSync() {
+      return { currentSize: 0 }
+    }
+  }
+}
+
+function createCustomEntry(overrides = {}) {
+  return Object.assign({
+    id: 'user:entry-1',
+    title: 'DMA 条件记录',
+    category: '测试方法',
+    brief: '本机保存的测试条件',
+    keywords: ['DMA', '模量'],
+    sections: [
+      { type: 'text', title: '正文', content: '先确认线性黏弹区，再执行温度扫描。' },
+      { type: 'list', title: '要点', items: ['记录夹具', '记录频率'] },
+      { type: 'formula', title: '公式', formula: "G'=\\frac{\\tau_0}{\\gamma_0}", description: 'G\' 为储能模量，单位 Pa。' },
+      { type: 'tip', tipType: 'warning', content: '不得把单一频率结果外推为全部时间尺度。' }
+    ],
+    reviewStatus: 'user-custom',
+    revision: 1,
+    createdAt: '2026-08-05T00:00:00.000Z',
+    updatedAt: '2026-08-05T00:00:00.000Z'
+  }, overrides)
+}
+
+function createImportJson(entries, overrides = {}) {
+  return JSON.stringify(Object.assign({
+    schemaVersion: customKnowledge.SCHEMA_VERSION,
+    exportedAt: '2026-08-06T00:00:00.000Z',
+    entries
+  }, overrides))
+}
+
+test('自定义知识表单应只生成 text、list、formula、tip 安全章节', () => {
+  const report = customKnowledge.validateCustomForm({
+    title: '流变测试记录',
+    category: '测试方法',
+    brief: '记录设备与条件',
+    keywordsText: '流变，DMA，流变',
+    body: '正文',
+    listText: '第一项\n第二项',
+    formula: 'G=\\frac{E}{2(1+\\nu)}',
+    formulaDescription: '各向同性线弹性近似',
+    tip: '仅用于适用条件内',
+    tipType: 'warning'
+  })
+
+  expect(report.valid).toBeTruthy()
+  expect(report.normalized.keywords.join(',')).toBe('流变,DMA')
+  expect(report.normalized.sections.map(section => section.type).join(',')).toBe('text,list,formula,tip')
+  expect(report.normalized.sections[3].tipType).toBe('warning')
+})
+
+test('自定义知识表单应即时拒绝缺少正文和括号不平衡的公式', () => {
+  const emptyReport = customKnowledge.validateCustomForm({ title: '标题', category: '分类' })
+  const formulaReport = customKnowledge.validateCustomForm({
+    title: '标题',
+    category: '分类',
+    formula: '\\frac{A}{B'
+  })
+  const orphanDescriptionReport = customKnowledge.validateCustomForm({
+    title: '标题',
+    category: '分类',
+    body: '正文',
+    formulaDescription: '单位 Pa'
+  })
+  expect(emptyReport.valid).toBeFalsy()
+  expect(Boolean(emptyReport.fieldErrors.sections)).toBeTruthy()
+  expect(formulaReport.valid).toBeFalsy()
+  expect(formulaReport.fieldErrors.formula.includes('花括号')).toBeTruthy()
+  expect(orphanDescriptionReport.valid).toBeFalsy()
+  expect(orphanDescriptionReport.fieldErrors.formulaDescription.includes('先填写公式')).toBeTruthy()
+})
+
+test('自定义条目契约应拒绝非 user ID、未知字段和非法章节类型', () => {
+  const invalidId = customKnowledge.validateCustomEntry(createCustomEntry({ id: 'builtin-id' }))
+  const unknownField = customKnowledge.validateCustomEntry(createCustomEntry({ script: 'run()' }))
+  const illegalSection = customKnowledge.validateCustomEntry(createCustomEntry({
+    sections: [{ type: 'html', content: '<script>run()</script>' }]
+  }))
+  const prototypeSection = customKnowledge.validateCustomEntry(createCustomEntry({
+    sections: [{ type: '__proto__', content: 'unsafe' }]
+  }))
+  const impossibleTimestamp = customKnowledge.validateCustomEntry(createCustomEntry({
+    createdAt: '2026-02-31T00:00:00.000Z'
+  }))
+  expect(invalidId.valid).toBeFalsy()
+  expect(unknownField.errors.some(error => error.includes('script'))).toBeTruthy()
+  expect(illegalSection.errors.some(error => error.includes('不受支持'))).toBeTruthy()
+  expect(prototypeSection.errors.some(error => error.includes('不受支持'))).toBeTruthy()
+  expect(impossibleTimestamp.errors.some(error => error.includes('ISO-8601'))).toBeTruthy()
+})
+
+test('自定义知识 CRUD 应保留稳定 ID、递增修订号并物理删除', () => {
+  const platform = createKnowledgeStorage()
+  const form = {
+    title: '凝胶分率记录',
+    category: '测试方法',
+    brief: '萃取与恒重条件',
+    keywordsText: '凝胶分率，萃取',
+    body: '记录初始质量、萃取条件和恒重判据。',
+    listText: '',
+    formula: '',
+    formulaDescription: '',
+    tip: '',
+    tipType: 'info'
+  }
+  const created = customKnowledge.saveEntryFromForm(form, {
+    platform,
+    now: () => Date.parse('2026-08-05T00:00:00.000Z'),
+    random: () => 0.25
+  })
+  expect(created.ok).toBeTruthy()
+  expect(created.entry.id.startsWith('user:')).toBeTruthy()
+  expect(created.entry.revision).toBe(1)
+
+  const updated = customKnowledge.saveEntryFromForm(Object.assign({}, form, { title: '凝胶分率 SOP' }), {
+    platform,
+    id: created.entry.id,
+    now: () => Date.parse('2026-08-06T00:00:00.000Z')
+  })
+  expect(updated.ok).toBeTruthy()
+  expect(updated.entry.id).toBe(created.entry.id)
+  expect(updated.entry.revision).toBe(2)
+  expect(customKnowledge.getEntry(created.entry.id, { platform }).title).toBe('凝胶分率 SOP')
+
+  expect(customKnowledge.deleteEntry(created.entry.id, { platform }).ok).toBeTruthy()
+  expect(customKnowledge.getEntries({ platform }).length).toBe(0)
+})
+
+test('JSON 导出清空后再导入应保持条目与章节无损', () => {
+  const platform = createKnowledgeStorage()
+  const entry = createCustomEntry()
+  customKnowledge.writeStore([entry], { platform, now: () => Date.parse('2026-08-05T00:00:00.000Z') })
+  const storedBeforeExport = JSON.stringify(customKnowledge.getEntries({ platform })[0])
+  const exported = customKnowledge.serializeExportPackage({
+    platform,
+    now: () => Date.parse('2026-08-06T00:00:00.000Z')
+  })
+  customKnowledge.writeStore([], { platform, now: () => Date.parse('2026-08-06T00:01:00.000Z') })
+
+  const preview = customKnowledge.previewImport(exported, { platform })
+  const imported = customKnowledge.applyImport(exported, 'duplicate', {
+    platform,
+    now: () => Date.parse('2026-08-06T00:02:00.000Z')
+  })
+  expect(preview.ok).toBeTruthy()
+  expect(preview.counts.added).toBe(1)
+  expect(imported.ok).toBeTruthy()
+  expect(JSON.stringify(customKnowledge.getEntries({ platform })[0])).toBe(storedBeforeExport)
+})
+
+test('本地知识总容量应受导入上限约束以保证自导出文件可重新导入', () => {
+  const platform = createKnowledgeStorage()
+  const entries = Array.from({ length: 20 }, (_, index) => createCustomEntry({
+    id: `user:large-${index}`,
+    title: `大容量条目 ${index}`,
+    sections: [{ type: 'text', content: '涂'.repeat(customKnowledge.LIMITS.text) }]
+  }))
+  let errorMessage = ''
+  try {
+    customKnowledge.writeStore(entries, { platform })
+  } catch (error) {
+    errorMessage = error.message
+  }
+
+  expect(errorMessage.includes('总容量')).toBeTruthy()
+  expect(platform.values[customKnowledge.STORAGE_KEY]).toBe(undefined)
+})
+
+test('损坏 JSON、错误版本、重复 ID、非法章节和超限文件不得写入', () => {
+  const platform = createKnowledgeStorage()
+  const original = createCustomEntry()
+  customKnowledge.writeStore([original], { platform })
+  const before = JSON.stringify(customKnowledge.readStore(platform))
+  const duplicate = createImportJson([original, original])
+  const illegal = createImportJson([createCustomEntry({ sections: [{ type: 'component', name: 'unsafe' }] })])
+  const cases = [
+    '{broken',
+    createImportJson([], { schemaVersion: 99 }),
+    duplicate,
+    illegal,
+    'x'.repeat(customKnowledge.MAX_IMPORT_BYTES + 1)
+  ]
+
+  cases.forEach(source => {
+    const result = customKnowledge.applyImport(source, 'duplicate', { platform })
+    expect(result.ok).toBeFalsy()
+    expect(JSON.stringify(customKnowledge.readStore(platform))).toBe(before)
+  })
+})
+
+test('冲突默认保留两份并生成新 user ID，覆盖策略只替换同 ID', () => {
+  const original = createCustomEntry()
+  const incoming = createCustomEntry({
+    title: '导入版本',
+    revision: 3,
+    updatedAt: '2026-08-06T00:00:00.000Z'
+  })
+  const source = createImportJson([incoming])
+  const duplicatePlatform = createKnowledgeStorage()
+  customKnowledge.writeStore([original], { platform: duplicatePlatform })
+  const duplicatePreview = customKnowledge.previewImport(source, { platform: duplicatePlatform })
+  const duplicated = customKnowledge.applyImport(source, 'duplicate', {
+    platform: duplicatePlatform,
+    now: () => Date.parse('2026-08-06T01:00:00.000Z'),
+    random: () => 0.5
+  })
+  const duplicateEntries = customKnowledge.getEntries({ platform: duplicatePlatform })
+  expect(duplicatePreview.counts.conflicts).toBe(1)
+  expect(duplicated.ok).toBeTruthy()
+  expect(duplicated.duplicated).toBe(1)
+  expect(duplicateEntries.length).toBe(2)
+  expect(duplicateEntries.some(entry => entry.id === original.id && entry.title === original.title)).toBeTruthy()
+  expect(duplicateEntries.some(entry => entry.id !== original.id && entry.title === incoming.title && entry.id.startsWith('user:'))).toBeTruthy()
+
+  const overwritePlatform = createKnowledgeStorage()
+  customKnowledge.writeStore([original], { platform: overwritePlatform })
+  const overwritten = customKnowledge.applyImport(source, 'overwrite', { platform: overwritePlatform })
+  const overwriteEntries = customKnowledge.getEntries({ platform: overwritePlatform })
+  expect(overwritten.ok).toBeTruthy()
+  expect(overwritten.overwritten).toBe(1)
+  expect(overwriteEntries.length).toBe(1)
+  expect(overwriteEntries[0].id).toBe(original.id)
+  expect(overwriteEntries[0].title).toBe('导入版本')
+})
+
+test('导入主写入失败时应从独立快照恢复原数据', () => {
+  const platform = createKnowledgeStorage()
+  const original = createCustomEntry()
+  customKnowledge.writeStore([original], { platform })
+  const before = JSON.stringify(customKnowledge.readStore(platform))
+  platform.failNext(customKnowledge.STORAGE_KEY)
+
+  const result = customKnowledge.applyImport(createImportJson([
+    createCustomEntry({ id: 'user:entry-2', title: '新增条目' })
+  ]), 'duplicate', { platform })
+  expect(result.ok).toBeFalsy()
+  expect(result.phase).toBe('write')
+  expect(result.restored).toBeTruthy()
+  expect(JSON.stringify(customKnowledge.readStore(platform))).toBe(before)
+  expect(JSON.stringify(platform.values[customKnowledge.SNAPSHOT_KEY])).toBe(before)
+})
+
+test('本地存储读取失败或包络损坏时写操作不得把原数据当作空库覆盖', () => {
+  const platform = createKnowledgeStorage()
+  const original = createCustomEntry()
+  customKnowledge.writeStore([original], { platform })
+  const before = JSON.stringify(platform.values[customKnowledge.STORAGE_KEY])
+  platform.failNextRead()
+
+  const saveResult = customKnowledge.saveEntryFromForm({
+    title: '不应写入',
+    category: '测试方法',
+    body: '读取失败时必须中止保存。'
+  }, { platform })
+  expect(saveResult.ok).toBeFalsy()
+  expect(saveResult.error.includes('无法安全读取原数据')).toBeTruthy()
+  expect(JSON.stringify(platform.values[customKnowledge.STORAGE_KEY])).toBe(before)
+
+  platform.failNextRead()
+  let exportError = ''
+  try {
+    customKnowledge.serializeExportPackage({ platform })
+  } catch (error) {
+    exportError = error.message
+  }
+  expect(exportError.includes('无法安全读取原数据')).toBeTruthy()
+  expect(JSON.stringify(platform.values[customKnowledge.STORAGE_KEY])).toBe(before)
+
+  platform.values[customKnowledge.STORAGE_KEY] = { schemaVersion: 1, updatedAt: 'invalid', entries: [] }
+  const malformedBefore = JSON.stringify(platform.values[customKnowledge.STORAGE_KEY])
+  const importResult = customKnowledge.applyImport(createImportJson([original]), 'duplicate', { platform })
+  expect(importResult.ok).toBeFalsy()
+  expect(importResult.phase).toBe('read')
+  expect(JSON.stringify(platform.values[customKnowledge.STORAGE_KEY])).toBe(malformedBefore)
+})
+
+test('自定义模块应参与手册卡片、搜索和详情但不进入内置缓存数据图', () => {
+  const platform = createKnowledgeStorage()
+  const entry = createCustomEntry({
+    title: '内部抗静电剂筛选',
+    category: '配方助剂',
+    keywords: ['迁移型抗静电剂'],
+    sections: [{ type: 'text', title: '正文', content: '迁移型抗静电剂需要评估湿度依赖和析出风险。' }]
+  })
+  customKnowledge.writeStore([entry], { platform })
+  const originalWx = global.wx
+  global.wx = platform
+  try {
+    const modules = getHandbookModules()
+    const customModule = getHandbookModule('custom')
+    const cards = getHandbookCards()
+    const results = searchHandbook('析出风险')
+    const article = getArticle('custom', entry.id)
+    expect(modules.length).toBe(8)
+    expect(customModule.data.categories[0].title).toBe('配方助剂')
+    expect(cards.find(card => card.id === 'custom').count).toBe(1)
+    expect(results.some(result => result.id === entry.id && result.isUserCustom)).toBeTruthy()
+    expect(article.reviewStatus).toBe('user-custom')
+    expect(article.sections[0].isSupported).toBeTruthy()
+    expect(validateHandbook(modules).valid).toBeTruthy()
+    expect(getHandbookDataMap().custom).toBe(undefined)
+
+    offlineStorage.initCache()
+    expect(Boolean(platform.values.handbook_cache.data.custom)).toBeFalsy()
+    expect(Object.keys(platform.values.handbook_cache.data).length).toBe(7)
+  } finally {
+    global.wx = originalWx
+  }
+})
+
+test('自定义详情从编辑页返回时应重新读取本地条目', () => {
+  const platform = createKnowledgeStorage()
+  const originalEntry = createCustomEntry()
+  customKnowledge.writeStore([originalEntry], { platform })
+  const originalWx = global.wx
+  global.wx = Object.assign(platform, {
+    setNavigationBarColor() {}
+  })
+
+  try {
+    const pageConfig = loadHandbookRuntimePageConfigs().detail
+    const page = {
+      _hasShown: true,
+      data: {
+        category: 'custom',
+        itemId: originalEntry.id,
+        title: originalEntry.title,
+        sections: [],
+        relatedArticles: [],
+        articleMeta: {}
+      },
+      setData(patch) { Object.assign(this.data, patch) },
+      loadDetailData: pageConfig.loadDetailData
+    }
+    customKnowledge.writeStore([
+      Object.assign({}, originalEntry, {
+        title: '编辑后的 DMA 条件记录',
+        revision: 2,
+        updatedAt: '2026-08-06T00:00:00.000Z'
+      })
+    ], { platform })
+
+    pageConfig.onShow.call(page)
+    expect(page.data.title).toBe('编辑后的 DMA 条件记录')
+    expect(page.data.isUserCustom).toBeTruthy()
+  } finally {
+    global.wx = originalWx
+  }
+})
+
+test('自定义知识页面应注册路由、确认弹窗和四种安全预览', () => {
+  const appConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8'))
+  const manageJson = fs.readFileSync(path.join(__dirname, '../pages/handbook/custom/index.json'), 'utf8')
+  const manageWxml = fs.readFileSync(path.join(__dirname, '../pages/handbook/custom/index.wxml'), 'utf8')
+  const editJson = fs.readFileSync(path.join(__dirname, '../pages/handbook/custom-edit/index.json'), 'utf8')
+  const editWxml = fs.readFileSync(path.join(__dirname, '../pages/handbook/custom-edit/index.wxml'), 'utf8')
+  const detailWxml = fs.readFileSync(path.join(__dirname, '../pages/handbook/detail/index.wxml'), 'utf8')
+
+  expect(appConfig.pages.includes('pages/handbook/custom/index')).toBeTruthy()
+  expect(appConfig.pages.includes('pages/handbook/custom-edit/index')).toBeTruthy()
+  expect(manageJson.includes('confirm-modal')).toBeTruthy()
+  expect(manageWxml.includes('{{maxEntries}}')).toBeTruthy()
+  expect(manageWxml.includes('showImportPreview')).toBeTruthy()
+  expect(manageWxml.includes('showOverwriteConfirm')).toBeTruthy()
+  expect(manageWxml.includes("importStrategy === 'duplicate'")).toBeTruthy()
+  expect(editJson.includes('latex-formula')).toBeTruthy()
+  ;['text', 'list', 'formula', 'tip'].forEach(type => {
+    expect(editWxml.includes(`item.type === '${type}'`)).toBeTruthy()
+  })
+  expect(detailWxml.includes('用户自定义 · 未审核')).toBeTruthy()
+  expect(detailWxml.includes('editCustomArticle')).toBeTruthy()
 })
 
 // ============================================================

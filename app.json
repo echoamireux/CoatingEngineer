@@ -9,7 +9,9 @@
     "pages/history/index",
     "pages/handbook/index",
     "pages/handbook/category/index",
-    "pages/handbook/detail/index"
+    "pages/handbook/detail/index",
+    "pages/handbook/custom/index",
+    "pages/handbook/custom-edit/index"
   ],
   "usingComponents": {
     "navigation-bar": "/components/navigation-bar/navigation-bar",

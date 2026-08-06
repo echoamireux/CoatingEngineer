@@ -118,6 +118,14 @@
   margin-left: 24rpx;
 }
 
+.category-card.custom-card {
+  border-color: rgba(15, 118, 110, 0.55);
+}
+
+.category-card.custom-card .count-num {
+  color: #0f766e;
+}
+
 .card-icon-box {
   width: 80rpx;
   height: 80rpx;
@@ -229,6 +237,12 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.result-icon-box.custom,
+.result-tag.custom {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
 }
 
 .result-icon {

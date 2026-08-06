@@ -1,1 +1,6 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file":".trellis/spec/frontend/index.md","reason":"遵循原生微信小程序页面、注册和开发前检查总则。"}
+{"file":".trellis/spec/frontend/state-management.md","reason":"定义手册缓存边界、本地存储所有权和失败降级规则。"}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"复用手册章节契约并在 JSON 导入边界执行运行时校验。"}
+{"file":".trellis/spec/frontend/directory-structure.md","reason":"新增手册页面、工具和 app.json 路由时保持目录及注册约定。"}
+{"file":".trellis/spec/frontend/component-guidelines.md","reason":"复用确认弹窗、ui-icon 和原生事件/组件契约。"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"追踪输入、校验、存储、运行时投影、搜索和详情的完整数据流。"}

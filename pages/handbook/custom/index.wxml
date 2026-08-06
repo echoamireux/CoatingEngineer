@@ -1,0 +1,148 @@
+<view class="page-container {{theme}}">
+  <view class="page-header" style="padding-top: {{statusBarHeight}}px;">
+    <view class="nav-row">
+      <view class="back-btn" bindtap="goBack" aria-role="button" aria-label="返回">
+        <ui-icon name="back" size="50" />
+      </view>
+      <text class="page-title">我的知识</text>
+      <view class="entry-total">{{entries.length}} / {{maxEntries}}</view>
+    </view>
+    <view class="toolbar-row">
+      <view class="tool-btn primary" bindtap="createEntry" aria-role="button">
+        <ui-icon name="plus" size="32" color="var(--primary)" />
+        <text class="label">新建</text>
+      </view>
+      <view class="tool-btn" bindtap="chooseImportMethod" aria-role="button">
+        <ui-icon name="list" size="30" color="var(--text-sub)" />
+        <text class="label">导入</text>
+      </view>
+      <view class="tool-btn" bindtap="chooseExportMethod" aria-role="button">
+        <ui-icon name="save" size="30" color="var(--text-sub)" />
+        <text class="label">导出</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="search-area">
+    <view class="search-input-wrapper">
+      <text class="search-icon">🔍</text>
+      <input
+        class="search-input"
+        value="{{searchKeyword}}"
+        placeholder="搜索标题、分类、关键词或正文"
+        placeholder-class="search-placeholder"
+        bindinput="onSearchInput"
+      />
+      <text class="clear-icon" wx:if="{{searchKeyword}}" bindtap="clearSearch">✕</text>
+    </view>
+    <scroll-view class="category-filter" scroll-x show-scrollbar="{{false}}" wx:if="{{categories.length > 1}}">
+      <view class="category-filter-inner">
+        <view
+          class="category-chip {{selectedCategory === item ? 'active' : ''}}"
+          wx:for="{{categories}}"
+          wx:key="*this"
+          bindtap="selectCategory"
+          data-category="{{item}}"
+        >{{item}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <scroll-view class="entry-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+    <view class="entry-list" wx:if="{{filteredEntries.length > 0}}">
+      <view class="entry-card" wx:for="{{filteredEntries}}" wx:key="id">
+        <view class="entry-main" bindtap="previewEntry" data-id="{{item.id}}" data-title="{{item.title}}">
+          <view class="entry-heading">
+            <text class="entry-title">{{item.title}}</text>
+            <text class="custom-badge">未审核</text>
+          </view>
+          <text class="entry-brief">{{item.brief || '暂无简介'}}</text>
+          <view class="entry-meta">
+            <text class="category-label">{{item.category}}</text>
+            <text class="updated-at">更新于 {{item.updatedDisplay}}</text>
+          </view>
+        </view>
+        <view class="entry-actions">
+          <button class="entry-action" bindtap="previewEntry" data-id="{{item.id}}" data-title="{{item.title}}">查看</button>
+          <button class="entry-action" bindtap="editEntry" data-id="{{item.id}}">编辑</button>
+          <button class="icon-action danger" bindtap="requestDelete" data-id="{{item.id}}" data-title="{{item.title}}" aria-label="删除 {{item.title}}">
+            <ui-icon name="trash" size="30" color="#dc2626" />
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty-state" wx:else>
+      <text class="empty-title">{{entries.length === 0 ? '还没有自定义知识' : '没有匹配的内容'}}</text>
+      <button class="empty-action" wx:if="{{entries.length === 0}}" bindtap="createEntry">新建第一条</button>
+    </view>
+    <view class="scroll-footer"></view>
+  </scroll-view>
+
+  <view class="import-modal" wx:if="{{showImportPreview}}">
+    <view class="import-mask" bindtap="closeImportPreview"></view>
+    <view class="import-panel" catchtap="preventBubble">
+      <view class="import-header">
+        <view>
+          <text class="import-title">导入预览</text>
+          <text class="import-source">{{importSourceName}}</text>
+        </view>
+        <view class="import-close" bindtap="closeImportPreview" aria-role="button" aria-label="关闭">
+          <ui-icon name="close" size="34" color="var(--text-sub)" />
+        </view>
+      </view>
+
+      <view class="summary-row">
+        <view class="summary-item"><text class="summary-num">{{importSummary.total}}</text><text>总条目</text></view>
+        <view class="summary-item"><text class="summary-num success">{{importSummary.added}}</text><text>新增</text></view>
+        <view class="summary-item"><text class="summary-num warning">{{importSummary.conflicts}}</text><text>冲突</text></view>
+        <view class="summary-item"><text class="summary-num danger">{{importSummary.errors}}</text><text>错误</text></view>
+      </view>
+
+      <scroll-view class="import-detail" scroll-y>
+        <view class="error-list" wx:if="{{importSummary.errorMessages.length > 0}}">
+          <text class="detail-heading">需要修复</text>
+          <text class="error-item" wx:for="{{importSummary.errorMessages}}" wx:key="*this">{{index + 1}}. {{item}}</text>
+        </view>
+        <view class="conflict-list" wx:if="{{importSummary.conflictTitles.length > 0}}">
+          <text class="detail-heading">ID 冲突条目</text>
+          <text class="conflict-item" wx:for="{{importSummary.conflictTitles}}" wx:key="index">{{item}}</text>
+        </view>
+      </scroll-view>
+
+      <view class="strategy-block" wx:if="{{importSummary.ok && importSummary.conflicts > 0}}">
+        <text class="detail-heading">冲突处理</text>
+        <view class="strategy-control">
+          <view class="strategy-option {{importStrategy === 'duplicate' ? 'active' : ''}}" bindtap="changeImportStrategy" data-strategy="duplicate">保留两份</view>
+          <view class="strategy-option {{importStrategy === 'overwrite' ? 'active danger' : ''}}" bindtap="changeImportStrategy" data-strategy="overwrite">覆盖同 ID</view>
+        </view>
+        <text class="strategy-note">{{importStrategy === 'duplicate' ? '冲突条目会生成新的 user: ID' : '相同 ID 的本地条目会被替换，下一步仍需确认'}}</text>
+      </view>
+
+      <view class="import-actions">
+        <button class="modal-action secondary" bindtap="closeImportPreview">取消</button>
+        <button class="modal-action primary" disabled="{{!importSummary.ok}}" bindtap="confirmImport">确认导入</button>
+      </view>
+    </view>
+  </view>
+
+  <confirm-modal
+    show="{{showDeleteConfirm}}"
+    title="删除自定义知识"
+    content="删除“{{deleteTarget.title}}”后无法从当前列表恢复，请确认已按需导出备份。"
+    confirm-text="删除"
+    confirm-danger="{{true}}"
+    bindcancel="cancelDelete"
+    bindconfirm="confirmDelete"
+  />
+
+  <confirm-modal
+    show="{{showOverwriteConfirm}}"
+    title="确认覆盖同 ID 条目"
+    content="将覆盖 {{importSummary.conflicts}} 条本地自定义知识。写入前会自动保存快照，但仍建议先导出备份。"
+    confirm-text="确认覆盖"
+    confirm-danger="{{true}}"
+    bindcancel="cancelOverwrite"
+    bindconfirm="confirmOverwrite"
+  />
+</view>

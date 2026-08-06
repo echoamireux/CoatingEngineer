@@ -32,14 +32,14 @@
     <view class="result-list" wx:if="{{ searchResults.length > 0 }}">
       <block wx:for="{{ searchResults }}" wx:key="id">
         <view class="result-card" bindtap="handleResultClick" data-type="{{ item.type }}" data-id="{{ item.id }}" data-title="{{ item.title }}" data-category="{{ item.category }}" data-index="{{ index }}">
-          <view class="result-icon-box">
-             <text class="result-icon">{{ item.category === 'glossary' ? '📖' : (item.category === 'troubleshoot' ? '🛠️' : '📄') }}</text>
+          <view class="result-icon-box {{item.isUserCustom ? 'custom' : ''}}">
+             <text class="result-icon">{{ item.category === 'glossary' ? '📖' : (item.category === 'troubleshoot' ? '🛠️' : (item.isUserCustom ? '✍️' : '📄')) }}</text>
           </view>
           <view class="result-info">
             <view class="result-title">{{ item.title }}</view>
             <view class="result-desc">{{ item.desc }}</view>
           </view>
-          <view class="result-tag">{{ item.categoryTitle }}</view>
+          <view class="result-tag {{item.isUserCustom ? 'custom' : ''}}">{{ item.isUserCustom ? '自定义 · 未审核' : item.categoryTitle }}</view>
         </view>
       </block>
     </view>
@@ -53,7 +53,7 @@
   <view class="category-grid" wx:else>
     <block wx:for="{{ categories }}" wx:key="id">
       <view
-        class="category-card {{ item.isWide ? 'wide' : '' }}"
+        class="category-card {{ item.isWide ? 'wide' : '' }} {{item.isUserCustom ? 'custom-card' : ''}}"
         bindtap="navigateToCategory"
         data-id="{{ item.id }}"
         data-title="{{ item.title }}"

@@ -33,6 +33,62 @@
   box-sizing: border-box; /* 确保padding不撑大宽度 */
 }
 
+.custom-source-banner {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto 32rpx;
+  padding: 22rpx 24rpx;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  border-left: 6rpx solid #0f766e;
+  background: rgba(15, 118, 110, 0.1);
+}
+
+.custom-source-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.custom-source-title,
+.custom-source-desc {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.custom-source-title {
+  color: #0f766e;
+  font-size: 25rpx;
+  font-weight: 700;
+}
+
+.custom-source-desc {
+  color: var(--text-sub);
+  font-size: 21rpx;
+  line-height: 1.5;
+}
+
+.custom-edit-btn {
+  flex: 0 0 104rpx;
+  width: 104rpx;
+  height: 64rpx;
+  padding: 0;
+  line-height: 64rpx;
+  border: 1px solid rgba(15, 118, 110, 0.55);
+  border-radius: 8rpx;
+  background: transparent;
+  color: #0f766e;
+  font-size: 24rpx;
+}
+
+.custom-edit-btn::after {
+  border: none;
+}
+
 .content-section {
   margin-bottom: 40rpx;
   /* Frontend Design Skill: Controlled Layout */

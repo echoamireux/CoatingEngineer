@@ -145,3 +145,31 @@ handlers usually rely on clear `data-*` names instead of formal annotations.
   to `data` or local storage.
 - Introducing a second validation convention instead of extending
   `utils/validator.js` when the rule is genuinely shared.
+
+## Custom Handbook Entry Contract
+
+Untrusted clipboard and file JSON is decoded only by
+`pages/handbook/utils/custom-knowledge.js`. A valid entry uses a `user:` ID,
+`reviewStatus: 'user-custom'`, ISO-8601 timestamps, a positive revision, and
+only these section shapes:
+
+```js
+{ type: 'text', title?: string, content: string }
+{ type: 'list', title?: string, items: string[] }
+{ type: 'formula', title?: string, formula: string, description?: string }
+{ type: 'tip', tipType: 'info' | 'warning', content: string }
+```
+
+Import validation rejects unknown package, entry, and section fields; wrong
+schema versions; non-`user:` IDs; duplicate IDs; unsupported or duplicate
+section types; non-JSON values; malformed timestamps; and configured size,
+count, or text limits. The same 512 KB package ceiling applies before local
+storage writes so a valid stored dataset cannot export into a file that its own
+import boundary rejects. Do not normalize arbitrary HTML, WXML, scripts, custom
+components, or future section objects into a valid entry.
+
+The export envelope is
+`{ schemaVersion: 1, exportedAt: ISO-8601, entries: CustomEntry[] }`. Import is
+all-or-nothing. Default ID conflicts create a new `user:` ID; overwrite may
+replace only an existing custom entry with the same ID and the page must ask
+for a second confirmation.

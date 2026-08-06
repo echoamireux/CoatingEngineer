@@ -175,3 +175,99 @@ return allData[category] || null
   automatic path silent.
 - Returning `handbook_cache.data[category]` before checking cache version,
   expiry, and envelope shape.
+
+## Scenario: Local Custom Handbook Knowledge
+
+### 1. Scope / Trigger
+
+Use this contract whenever custom handbook entries, their local storage,
+import/export, or runtime handbook projection changes. The key safety boundary
+is that a failed read must not be reinterpreted as an intentionally empty
+dataset before a write or backup.
+
+### 2. Signatures
+
+- `readStoreResult(platform) -> { ok, store, error? }` distinguishes an absent
+  key from unreadable or invalid stored data.
+- `getEntries(options) -> CustomEntry[]` is a render-safe projection and may
+  return an empty list after a read failure.
+- `saveEntryFromForm(form, options)` and `deleteEntry(id, options)` return
+  `{ ok: false, error }` without writing when `readStoreResult` fails.
+- `serializeExportPackage(options) -> string` throws when the source store
+  cannot be read safely; UI callers must catch it and show a failure state.
+- `applyImport(source, strategy, options)` returns a structured failure phase:
+  `read`, `validate`, `snapshot`, `write`, or `restore`.
+
+### 3. Contracts
+
+- `pages/handbook/utils/custom-knowledge.js` exclusively owns
+  `handbook_custom_knowledge_v1` and `handbook_custom_knowledge_snapshot_v1`.
+- Custom entries must never be added to `getHandbookDataMap()` or
+  `handbook_cache`. Built-in cache rebuilds and version changes therefore do
+  not overwrite user content.
+- Pages call the utility CRUD/import/export functions instead of reading or
+  writing either key directly.
+- Every candidate store is fully validated before `setStorageSync`.
+- The serialized local/export package and each import are capped at 512 KB and
+  200 entries. A successful local save must remain exportable and accepted by
+  the same import contract.
+- JSON import saves the current store under the snapshot key before the main
+  write. If the main write throws, restore the previous store and report the
+  exact `snapshot`, `write`, or `restore` phase; never display success after a
+  failed write.
+- A malformed stored package is treated as unavailable for rendering. Do not
+  merge partially valid records or silently write a replacement while reading.
+- Rendering may safely fall back to an empty projection after a storage read or
+  envelope validation failure, but every CRUD/import mutation and export must
+  stop instead of treating that failure as an empty store; otherwise a
+  transient read error can overwrite data or create a false empty backup.
+- `pages/handbook/data/index.js#getHandbookModules()` appends a fresh `custom`
+  projection to the seven immutable built-in modules. `handbookModules` and
+  `getHandbookDataMap()` remain built-in-only contracts.
+
+### 4. Validation & Error Matrix
+
+- Missing storage key -> valid empty store; creation and import may proceed.
+- Storage API throws, envelope fields are unknown, timestamps are invalid,
+  entries are duplicated/invalid, or limits are exceeded -> rendering receives
+  an empty projection; CRUD, import, and export stop with the read error.
+- Invalid import JSON/version/fields/sections/count/size -> `phase: 'validate'`;
+  no snapshot or main-store write.
+- Snapshot write fails -> `phase: 'snapshot'`; main store remains untouched.
+- Main write fails and restore succeeds -> `phase: 'write', restored: true`.
+- Main write and restore both fail -> `phase: 'restore', restored: false`; UI
+  warns the user not to continue editing.
+
+### 5. Good / Base / Bad Cases
+
+- Good: a valid store exports, imports, searches, and renders the same entries
+  without entering `handbook_cache`.
+- Base: no storage key projects an empty custom module and permits the first
+  local entry to be created.
+- Bad: a transient read exception or damaged envelope must never produce a
+  successful save, import, delete, or empty backup.
+
+### 6. Tests Required
+
+- Assert CRUD keeps stable IDs, increments revisions, and physically deletes.
+- Assert export-clear-import preserves every entry and safe section exactly.
+- Assert malformed packages and limit violations leave the original store
+  byte-for-byte unchanged.
+- Assert read exceptions and invalid stored envelopes block CRUD, import, and
+  export rather than replacing the original value.
+- Assert import write failures preserve the snapshot and restore the old store.
+- Assert custom search/detail work while `getHandbookDataMap()` and
+  `handbook_cache` remain built-in-only.
+
+### 7. Wrong vs Correct
+
+```js
+// Wrong: read failure becomes an empty store, then a later write loses data.
+const store = readStore(platform)
+writeStore(store.entries.concat(nextEntry), { platform })
+
+// Correct: rendering may degrade, but a mutation or backup requires a safe read.
+const result = readStoreResult(platform)
+if (!result.ok) return { ok: false, error: result.error }
+writeStore(result.store.entries.concat(nextEntry), { platform })
+```

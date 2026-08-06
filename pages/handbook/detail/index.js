@@ -9,6 +9,7 @@ Page({
     title: '',
     sections: [],
     relatedArticles: [],
+    isUserCustom: false,
     articleMeta: {
       sources: [],
       limitations: [],
@@ -19,7 +20,9 @@ Page({
 
   onLoad(options) {
     initTheme(this)
-    const { id, title, category } = options
+    const id = decodeURIComponent(options.id || '')
+    const title = options.title || ''
+    const category = options.category || ''
     this.setData({
       itemId: id,
       title: decodeURIComponent(title || ''),
@@ -36,6 +39,10 @@ Page({
 
   onShow() {
     initTheme(this)
+    if (this._hasShown && this.data.category === 'custom' && this.data.itemId) {
+      this.loadDetailData(this.data.category, this.data.itemId)
+    }
+    this._hasShown = true
   },
 
   loadDetailData(category, itemId) {
@@ -75,8 +82,10 @@ Page({
       }
     })
     this.setData({
+      title: article.title,
       sections: article.sections,
       relatedArticles: article.relatedArticles,
+      isUserCustom: article.reviewStatus === 'user-custom',
       articleMeta: {
         sources,
         limitations,
@@ -94,6 +103,13 @@ Page({
 
     wx.navigateTo({
       url: `/pages/handbook/detail/index?id=${itemId}&title=${encodeURIComponent(title)}&category=${moduleId}`
+    })
+  },
+
+  editCustomArticle() {
+    if (!this.data.isUserCustom || !this.data.itemId) return
+    wx.navigateTo({
+      url: `/pages/handbook/custom-edit/index?id=${encodeURIComponent(this.data.itemId)}`
     })
   },
 

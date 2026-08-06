@@ -3,7 +3,7 @@
   "name": "local-custom-knowledge",
   "title": "支持本地自定义知识扩展",
   "description": "支持在不接入新云服务的前提下创建、编辑、校验、导入和导出本地知识条目，并与内置手册安全合并展示。",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

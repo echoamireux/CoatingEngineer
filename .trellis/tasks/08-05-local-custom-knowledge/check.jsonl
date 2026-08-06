@@ -1,1 +1,5 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"执行自动化、语法、WXML/WXSS 和微信原生能力验收清单。"}
+{"file":".trellis/spec/frontend/state-management.md","reason":"复核独立存储、快照恢复和内置缓存隔离。"}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"复核不可信 JSON、章节白名单、稳定 ID 和详情数据形状。"}
+{"file":".trellis/spec/frontend/directory-structure.md","reason":"复核新增页面注册、显式导入和手册模块边界。"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"验证导入导出往返和每个消费者都使用共享解码投影。"}

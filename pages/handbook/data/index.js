@@ -10,6 +10,7 @@ const {
   validateArticle,
   getSearchText
 } = require('../utils/content-schema')
+const { getEntries: getCustomEntries } = require('../utils/custom-knowledge')
 
 const handbookModules = Object.freeze([
   {
@@ -83,8 +84,51 @@ const handbookModules = Object.freeze([
   }
 ])
 
+function hashCategory(value) {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+function getCustomHandbookModule() {
+  const entries = getCustomEntries()
+  const groups = entries.reduce((map, entry) => {
+    if (!map[entry.category]) map[entry.category] = []
+    map[entry.category].push(entry)
+    return map
+  }, Object.create(null))
+  const categories = Object.keys(groups).sort((left, right) => left.localeCompare(right, 'zh-CN'))
+    .map(category => ({
+      id: `user-category-${hashCategory(category)}`,
+      title: category,
+      icon: '📝',
+      items: groups[category]
+    }))
+
+  return {
+    id: 'custom',
+    title: '我的知识',
+    description: entries.length > 0 ? '本地自定义 / 未审核' : '创建自己的研发知识',
+    icon: '✍️',
+    color: '#0f766e',
+    unit: '篇',
+    isWide: true,
+    isUserCustom: true,
+    data: { categories }
+  }
+}
+
+function getHandbookModules() {
+  return handbookModules.concat(getCustomHandbookModule())
+}
+
 function getHandbookModule(moduleId) {
-  return handbookModules.find(module => module.id === moduleId) || null
+  const builtInModule = handbookModules.find(module => module.id === moduleId)
+  if (builtInModule) return builtInModule
+  return moduleId === 'custom' ? getCustomHandbookModule() : null
 }
 
 function getModuleItems(module) {
@@ -111,10 +155,12 @@ function getGlossaryTerms() {
 }
 
 function getHandbookCards() {
-  return handbookModules.map(module => {
+  return getHandbookModules().map(module => {
     const count = module.id === 'glossary'
       ? getGlossaryTerms().length
-      : (module.data.categories || []).length
+      : (module.id === 'custom'
+          ? getModuleItems(module).length
+          : (module.data.categories || []).length)
     const description = module.id === 'glossary'
       ? `${count}+ ${module.description}`
       : module.description
@@ -127,6 +173,7 @@ function getHandbookCards() {
       color: module.color,
       unit: module.unit,
       isWide: module.isWide === true,
+      isUserCustom: module.isUserCustom === true,
       count
     }
   })
@@ -178,7 +225,7 @@ function searchHandbook(keyword, options = {}) {
     : null
   const results = []
 
-  handbookModules.forEach(module => {
+  getHandbookModules().forEach(module => {
     if (moduleId && module.id !== moduleId) return
 
     if (module.id === 'glossary') {
@@ -199,7 +246,7 @@ function searchHandbook(keyword, options = {}) {
     }
 
     getModuleItems(module).forEach(({ item, category }) => {
-      const article = getArticle(module.id, item.id)
+      const article = getArticleFromModule(module, item.id)
       const searchable = getSearchText({
         title: article ? article.title : item.title,
         brief: article ? article.brief : item.brief,
@@ -222,7 +269,8 @@ function searchHandbook(keyword, options = {}) {
           title: article ? article.title : item.title,
           desc: (article && article.brief) || item.brief || category.title,
           category: module.id,
-          categoryTitle: module.title
+          categoryTitle: module.title,
+          isUserCustom: module.isUserCustom === true
         })
       }
     })
@@ -290,7 +338,9 @@ function validateHandbook(modules = handbookModules) {
           if (!article) {
             errors.push(`Module ${module.id} item ${item.id} has no detail`)
           } else {
-            const validationOptions = Array.isArray(item.sections) ? { strict: true } : {}
+            const validationOptions = module.isUserCustom
+              ? { strict: false }
+              : (Array.isArray(item.sections) ? { strict: true } : {})
             errors.push(...validateArticle(article, validationOptions).errors)
             articleTargets.add(`${module.id}/${item.id}`)
             articles.push(article)
@@ -330,6 +380,8 @@ function validateHandbook(modules = handbookModules) {
 
 module.exports = {
   handbookModules,
+  getHandbookModules,
+  getCustomHandbookModule,
   getHandbookModule,
   getModuleCategory,
   getHandbookCards,

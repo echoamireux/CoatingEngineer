@@ -16,9 +16,12 @@ pages/
     ├── index.*                    # handbook search/categories
     ├── category/index.*
     ├── detail/index.*
+    ├── custom/index.*             # local custom knowledge management/import/export
+    ├── custom-edit/index.*        # custom knowledge editor and safe preview
     ├── data/index.js              # single module registry and projections
     ├── data/*.js                  # CommonJS content datasets
     ├── utils/content-schema.js    # normalization and runtime validation
+    ├── utils/custom-knowledge.js  # custom contract, storage, CRUD, import/export
     └── utils/offline-storage.js   # handbook-specific persistence
 components/<name>/                 # reusable native components
 behaviors/*.js                     # shared Page/Component behaviors
