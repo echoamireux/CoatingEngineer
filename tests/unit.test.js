@@ -1617,11 +1617,11 @@ test('研发基础子数据入口应提供 reviewed 工厂并合并到材料模�
   expect(typeof rdFundamentalsData.details).toBe('object')
   expect(rdFundamentalsData.categories.length).toBe(5)
   expect(Object.keys(rdFundamentalsData.details).length).toBe(0)
-  expect(materials.categories.length).toBe(12)
+  expect(materials.categories.length).toBe(13)
   expect(materials.categories.reduce((count, category) => (
     count + category.items.length
-  ), 0)).toBe(43)
-  expect(Object.keys(materials.details).length).toBe(21)
+  ), 0)).toBe(48)
+  expect(Object.keys(materials.details).length).toBe(26)
   expect(article.reviewStatus).toBe('reviewed')
   expect(article.revision).toBe(1)
   expect(article.relatedArticles === undefined).toBeTruthy()
@@ -2007,6 +2007,54 @@ test('橡胶热熔、UV 固化/OCA 与选型矩阵应保留体系和应用边界
   expect(selection.includes('UV 固化胶 / OCA 产品方案')).toBeTruthy()
 })
 
+test('固化抗静电与助剂分类应按机理检索并保留性能折衷', () => {
+  const category = getModuleCategory('materials', 'curing-antistatic-additives')
+  const expectedIds = [
+    'cure-crosslinkers',
+    'cure-catalysts',
+    'antistatic-routes',
+    'additive-toolbox',
+    'additive-selection'
+  ]
+
+  expect(category.items.map(item => item.id).join(',')).toBe(expectedIds.join(','))
+  expectedIds.forEach(id => {
+    const article = getArticle('materials', id)
+    expect(article.reviewStatus).toBe('reviewed')
+    expect(article.sources.length > 0).toBeTruthy()
+    expect(article.applicability.limitations.length > 0).toBeTruthy()
+    expect(article.sections.every(section => section.isSupported)).toBeTruthy()
+  })
+
+  const crosslinkers = JSON.stringify(getArticle('materials', 'cure-crosslinkers').sections)
+  const catalysts = JSON.stringify(getArticle('materials', 'cure-catalysts').sections)
+  const antistatic = JSON.stringify(getArticle('materials', 'antistatic-routes').sections)
+  const toolbox = JSON.stringify(getArticle('materials', 'additive-toolbox').sections)
+  const selection = JSON.stringify(getArticle('materials', 'additive-selection').sections)
+
+  ;['异氰酸酯', '氮丙啶', '碳二亚胺', '环氧', '酸酐', '金属螯合', 'Si-H', 'NCO/OH', '水分', '残余 NCO'].forEach(term => {
+    expect(crosslinkers.includes(term)).toBeTruthy()
+  })
+  ;['催化剂', '抑制剂', '适用期', '后熟化', '有机锡', '铋', '咪唑', 'Pt', '光引发剂'].forEach(term => {
+    expect(catalysts.includes(term)).toBeTruthy()
+  })
+  ;['季铵盐', '离子液体', '聚合物永久型', 'PEDOT:PSS', '碳黑', 'CNT', '石墨烯', '银纳米线', 'ITO/ATO', '湿度', '雾度', '粘接'].forEach(term => {
+    expect(antistatic.includes(term)).toBeTruthy()
+  })
+  ;['润湿/流平剂', '消泡', '分散剂', '偶联剂', '增粘树脂', '增塑剂', '抗氧剂', 'UV 吸收剂/HALS', '填料/消光粉', '加入顺序'].forEach(term => {
+    expect(toolbox.includes(term)).toBeTruthy()
+  })
+  ;['光学', '粘接', '迁移', '可靠性', '中试', 'DOE'].forEach(term => {
+    expect(selection.includes(term)).toBeTruthy()
+  })
+
+  ;['氮丙啶', 'PEDOT:PSS', 'HALS', '适用期'].forEach(keyword => {
+    expect(searchHandbook(keyword).some(result => (
+      result.category === 'materials' && expectedIds.includes(result.id)
+    ))).toBeTruthy()
+  })
+})
+
 test('接触角与 Young 方程应保留物理范围和真实表面边界', () => {
   const wetting = JSON.stringify(getArticle('materials', 'surf-wetting').sections)
 
@@ -2295,7 +2343,7 @@ test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
 
   expect(writes).toBe(1)
   expect(cache.version).toBe(offlineStorage.CACHE_VERSION)
-  expect(cache.version).toBe('v2.4.0')
+  expect(cache.version).toBe('v2.5.0')
   expect(result.stale).toBe(undefined)
   expect(Array.isArray(result.categories)).toBeTruthy()
   expect(result.categories.some(category => category.id === 'polymer-structure')).toBeTruthy()

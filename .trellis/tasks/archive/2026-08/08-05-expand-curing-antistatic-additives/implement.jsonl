@@ -1,0 +1,5 @@
+{"file":".trellis/spec/frontend/directory-structure.md","reason":"材料手册内容必须写入 pages/handbook/data/materials.js 这一唯一注册入口，避免修改未注册的历史数据文件。"}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"新增 reviewed 文章需要稳定 ID、来源、适用性、限制、关联阅读和章节白名单。"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"遵循内容回归、搜索可达、公式解析、主题/窄屏和微信开发者工具验收要求。"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"复用现有 reviewedArticle 工厂和章节类型，避免重复内容注册入口。"}
+{"file":".trellis/spec/guides/git-commit-guidelines.md","reason":"任务提交必须使用中文标题和 1-4 编号正文，记录变更、原因、验证和回退风险。"}

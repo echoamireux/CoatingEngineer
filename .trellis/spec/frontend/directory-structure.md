@@ -57,6 +57,11 @@ used by the component being edited.
   Mini Program runtime does not; directory-style imports can compile in Node
   tests and still produce a runtime `module '.../data.js' is not defined`
   error in Developer Tools.
+- `pages/handbook/data/adhesive.js` is an unregistered historical snapshot.
+  New adhesive chemistry, curing, antistatic, or formulation-additive content
+  belongs in the registered `materials.js` data (or a sub-dataset explicitly
+  merged by `materials.js`), never in `adhesive.js` alone. Otherwise Node source
+  inspection can find the article while category/search/detail pages cannot.
 - Put reusable calculation, validation, formatting, theme, cloud-call, and
   history logic under `utils/`. `utils/cost-calc.js` and `utils/validator.js`
   are pure enough for Node tests; `utils/common.js` also contains platform
@@ -104,6 +109,8 @@ used by the component being edited.
 - Importing the handbook registry with `require('./data')` or
   `require('../data')`; always name the `/index` entry explicitly for the
   native Mini Program resolver.
+- Adding new handbook content only to legacy `pages/handbook/data/adhesive.js`;
+  it is not part of the module registry and will not appear in the product.
 - Creating React-style `hooks/`, JSX, CSS modules, or a `src/` hierarchy that
   the native runtime does not use.
 - Moving one file of a four-file bundle without updating registry paths and

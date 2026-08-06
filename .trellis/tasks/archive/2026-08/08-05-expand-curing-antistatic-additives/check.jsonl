@@ -1,0 +1,4 @@
+{"file":".trellis/spec/frontend/type-safety.md","reason":"检查新条目是否满足 reviewed 元数据、稳定 ID、来源、适用性和章节类型契约。"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"检查搜索、分类、公式解析、缓存和微信原生人工验收边界。"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"检查是否复用现有注册入口和内容工厂，避免历史 adhesive.js 第二入口。"}
+{"file":".trellis/spec/guides/git-commit-guidelines.md","reason":"提交前复核中文编号正文及回退风险说明。"}
