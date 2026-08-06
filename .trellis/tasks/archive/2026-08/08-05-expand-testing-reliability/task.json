@@ -3,7 +3,7 @@
   "name": "expand-testing-reliability",
   "title": "扩充测试表征与可靠性手册",
   "description": "补充 DMA、时温等效、凝胶分率、粘接性能、热学光学电学与老化可靠性的测试方法、条件、解释和误区。",
-  "status": "planning",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,7 +11,7 @@
   "creator": "echoamireux",
   "assignee": "echoamireux",
   "createdAt": "2026-08-05",
-  "completedAt": null,
+  "completedAt": "2026-08-06",
   "branch": null,
   "base_branch": "dev",
   "worktree_path": null,
@@ -21,6 +21,6 @@
   "children": [],
   "parent": "08-05-coating-engineer-professionalization",
   "relatedFiles": [],
-  "notes": "",
+  "notes": "自动化与数据契约验收已完成；微信开发者工具的窄屏、主题、详情滚动和公式渲染按用户安排延后到全部功能完成后统一人工验收。",
   "meta": {}
 }

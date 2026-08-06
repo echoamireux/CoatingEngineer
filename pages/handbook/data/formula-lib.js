@@ -31,6 +31,7 @@ module.exports = {
   LOSS_MODULUS: "G'' = \\frac{\\tau_0}{\\gamma_0} \\sin \\delta",
   TAN_DELTA: "\\tan \\delta = \\frac{G''}{G'}",
   WLF_EQUATION: "\\log_{10} a_T = \\frac{-C_1 (T - T_r)}{C_2 + (T - T_r)}",
+  ARRHENIUS_SHIFT: "\\log_{10} a_T = \\frac{E_a}{2.303R}(\\frac{1}{T} - \\frac{1}{T_r})",
   CROSSLINK_DENSITY: "\\nu_e \\approx \\frac{G}{RT}",
   GEL_FRACTION: "Gel\\% = \\frac{W_{gel}}{W_{initial}} \\times 100\\%",
   SOLID_CONTENT: "SC = \\frac{W_{dry}}{W_{wet}} \\times 100\\%",

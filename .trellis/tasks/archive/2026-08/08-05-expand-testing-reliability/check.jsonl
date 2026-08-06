@@ -1,0 +1,4 @@
+{"file":".trellis/spec/frontend/type-safety.md","reason":"检查新增内容是否满足标准化数据、来源、适用性和稳定 ID 契约。"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"检查回归测试覆盖、公式可读性、主题/窄屏人工验收边界。"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"检查是否重复定义章节字段或公式，以及是否保持单一注册入口。"}
+{"file":".trellis/spec/guides/git-commit-guidelines.md","reason":"提交前复核中文编号正文和回退风险说明。"}

@@ -2196,6 +2196,39 @@ test('WLF 常数和 TTS 外推应标明参考温度与机理边界', () => {
   expect(shiftDirection.value.includes('低频侧')).toBeTruthy()
 })
 
+test('测试与可靠性手册应覆盖新增表征入口并保持严格元数据', () => {
+  const testing = getHandbookModule('testing')
+  const itemIds = testing.data.categories.reduce((ids, category) => (
+    ids.concat((category.items || []).map(item => item.id))
+  ), [])
+
+  ;['psa-tensile', 'phys-dsc', 'phys-tga', 'opt-trans', 'opt-yi', 'opt-gloss', 'elec-resistance', 'elec-static', 'rel-accelerated'].forEach(id => {
+    expect(itemIds.includes(id)).toBeTruthy()
+    const article = getArticle('testing', id)
+    expect(article.reviewStatus).toBe('reviewed')
+    expect(article.sources.length > 0).toBeTruthy()
+    expect(article.applicability.limitations.length > 0).toBeTruthy()
+    expect(article.sections.every(section => section.isSupported)).toBeTruthy()
+  })
+
+  const dma = JSON.stringify(getArticle('testing', 'phys-dma').sections)
+  const tts = JSON.stringify(getArticle('testing', 'phys-tts').sections)
+  const gel = JSON.stringify(getArticle('testing', 'phys-gel').sections)
+  const reliability = JSON.stringify(getArticle('testing', 'rel-env').sections)
+  ;[
+    [dma, ['LVR', '1 Hz', '0.1%', 'E/E\'/E\'\'', '破坏模式']],
+    [tts, ['WLF', 'Arrhenius', '主曲线', '热流变简单', '停止外推']],
+    [gel, ['W_initial', 'W_gel', '可溶组分', '恒重', '不等于有效交联密度']],
+    [reliability, ['双85', '残胶', '黄变', '翘曲', '对照']]
+  ].forEach(([content, terms]) => {
+    terms.forEach(term => expect(content.includes(term)).toBeTruthy())
+  })
+
+  ;['静电', '表面电阻', 'DSC', '拉伸模量', '加速老化'].forEach(keyword => {
+    expect(searchHandbook(keyword).some(result => result.category === 'testing')).toBeTruthy()
+  })
+})
+
 test('新条目可在分类项内一次写入并解析为完整文章', () => {
   const module = {
     id: 'custom-module',
@@ -2262,7 +2295,7 @@ test('旧版本离线缓存不应遮蔽当前注册表内容', () => {
 
   expect(writes).toBe(1)
   expect(cache.version).toBe(offlineStorage.CACHE_VERSION)
-  expect(cache.version).toBe('v2.3.0')
+  expect(cache.version).toBe('v2.4.0')
   expect(result.stale).toBe(undefined)
   expect(Array.isArray(result.categories)).toBeTruthy()
   expect(result.categories.some(category => category.id === 'polymer-structure')).toBeTruthy()

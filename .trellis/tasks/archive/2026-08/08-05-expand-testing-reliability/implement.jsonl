@@ -1,0 +1,5 @@
+{"file":".trellis/spec/frontend/directory-structure.md","reason":"手册数据必须使用现有 pages/handbook/data/index.js 注册和稳定路由，避免原生运行时解析差异。"}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"新增测试条目需要遵循章节、来源、适用性和运行时内容契约。"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"遵循内容回归、公式显示、窄屏主题和微信开发者工具人工验收要求。"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"扩充条目时复用现有章节类型和公式库，避免重复入口。"}
+{"file":".trellis/spec/guides/git-commit-guidelines.md","reason":"本任务提交必须使用中文标题和编号正文，包含变更、原因、验证、回退风险。"}

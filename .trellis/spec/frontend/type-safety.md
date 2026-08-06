@@ -110,6 +110,14 @@ production parser against every registered article formula. A test that only
 enumerates the latest article batch is insufficient because older modules can
 silently introduce an unsupported command.
 
+Testing and reliability articles should read as executable SOPs rather than
+glossary entries. Include the purpose, sample/pre-treatment, equipment or
+fixture, controlled conditions with units, calculation/report fields, failure
+modes or interpretation, interference factors, source, and applicability
+limitations. Use explicit "example starting point" language for non-universal
+conditions, and never turn a customer threshold or accelerated-aging result
+into a universal pass line or lifetime guarantee.
+
 When handbook content changes, increment `CACHE_VERSION` in
 `pages/handbook/utils/offline-storage.js` in the same logical commit. A stale
 local envelope must fail `isCacheValid()` and rebuild from the single registry;
