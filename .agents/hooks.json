@@ -1,0 +1,11 @@
+{
+  "trellis-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/trellis_session_start.py",
+        "timeout": 8
+      }
+    ]
+  }
+}
